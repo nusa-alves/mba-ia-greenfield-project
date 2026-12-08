@@ -112,7 +112,7 @@ Entregar a base de backend e infraestrutura Docker para upload multipart de víd
 **Description:** Implementar o início autenticado de upload multipart, persistindo um rascunho ligado ao canal antes de devolver os dados de upload.
 
 **Route:** POST /channels/:channelId/videos/uploads
-**Test Specs:** _pending /plan-test-specs_
+**Test Specs:** see `nestjs-project/specs/channels-videos-uploads.plan.md`
 **Authorization:** usuário autenticado que possui o canal
 
 **Technical actions:**
@@ -144,7 +144,7 @@ Entregar a base de backend e infraestrutura Docker para upload multipart de víd
 **Description:** Permitir que o proprietário retome a transferência direta ao storage obtendo URLs assinadas por parte.
 
 **Route:** POST /videos/:videoId/uploads/parts
-**Test Specs:** _pending /plan-test-specs_
+**Test Specs:** see `nestjs-project/specs/videos-uploads-parts.plan.md`
 **Authorization:** usuário autenticado que possui o vídeo
 
 **Technical actions:**
@@ -175,13 +175,13 @@ Entregar a base de backend e infraestrutura Docker para upload multipart de víd
 **Description:** Implementar consulta de partes já enviadas para retomada e cancelamento explícito com aborto do multipart no storage.
 
 **Route:** GET /videos/:videoId/uploads/parts; DELETE /videos/:videoId/uploads
-**Test Specs:** _pending /plan-test-specs_
+**Test Specs:** see `nestjs-project/specs/videos-upload-lifecycle.plan.md`
 **Authorization:** usuário autenticado que possui o vídeo
 
 **Technical actions:**
 
 1. Implementar listagem das partes via `ListParts`, retornando `part_number`, `etag` e `size_bytes` em ordem crescente.
-2. Implementar cancelamento que execute `AbortMultipartUpload` no MinIO e só então atualize o vídeo para `error` com `failure_category` `UPLOAD_CANCELED` (per `phase-03-videos/TD-08`).
+2. Implementar cancelamento que, quando `multipart_upload_id` estiver preenchido, execute `AbortMultipartUpload` no MinIO e só então atualize o vídeo para `error` com `failure_category` `UPLOAD_CANCELED`; quando `multipart_upload_id` já for `null` após o aborto de 24 horas, não chamar o storage e ainda marcar `error/UPLOAD_CANCELED` (per `phase-03-videos/TD-08`).
 3. Retornar `UPLOAD_CANCELED` ao tentar retomar upload cancelado e `UPLOAD_EXPIRED` ao tentar retomar draft expirado; manter esses códigos distintos.
 4. Expor os handlers GET e DELETE com autorização de proprietário e contratos definidos em `## Technical Specifications → API Contracts`.
 
@@ -198,6 +198,7 @@ Entregar a base de backend e infraestrutura Docker para upload multipart de víd
 
 - `GET /videos/:videoId/uploads/parts` lista as partes armazenadas em ordem e retorna lista vazia quando ainda não há partes.
 - `DELETE /videos/:videoId/uploads` aborta o multipart real e persiste status `error` com `failure_category` `UPLOAD_CANCELED`.
+- Quando `multipart_upload_id` é `null` após o aborto de 24 horas, `DELETE /videos/:videoId/uploads` não chama `AbortMultipartUpload`, marca `error/UPLOAD_CANCELED` e retorna 204.
 - GET parts em upload cancelado retorna `UPLOAD_CANCELED`; em draft expirado retorna `UPLOAD_EXPIRED`; nenhum deles cria outro status.
 
 ---
@@ -207,7 +208,7 @@ Entregar a base de backend e infraestrutura Docker para upload multipart de víd
 **Description:** Fechar multipart de forma idempotente, validar o objeto persistido e solicitar o processamento com garantia de reconciliação.
 
 **Route:** POST /videos/:videoId/uploads/complete
-**Test Specs:** _pending /plan-test-specs_
+**Test Specs:** see `nestjs-project/specs/videos-uploads-complete.plan.md`
 **Authorization:** usuário autenticado que possui o vídeo
 
 **Technical actions:**
@@ -267,7 +268,7 @@ Entregar a base de backend e infraestrutura Docker para upload multipart de víd
 **Description:** Expor ao proprietário os dados persistidos do vídeo e o estado atual do upload/processamento.
 
 **Route:** GET /videos/:videoId
-**Test Specs:** _pending /plan-test-specs_
+**Test Specs:** see `nestjs-project/specs/videos-get.plan.md`
 **Authorization:** usuário autenticado que possui o canal do vídeo
 
 **Technical actions:**
@@ -297,7 +298,7 @@ Entregar a base de backend e infraestrutura Docker para upload multipart de víd
 **Description:** Fornecer URLs assinadas curtas para vídeos prontos, permitindo streaming por byte range e download como anexo direto do storage.
 
 **Route:** GET /videos/:videoId/stream; GET /videos/:videoId/download
-**Test Specs:** _pending /plan-test-specs_
+**Test Specs:** see `nestjs-project/specs/videos-delivery.plan.md`
 **Authorization:** público; links são emitidos somente para vídeos `ready`
 
 **Technical actions:**
@@ -435,6 +436,7 @@ Entregar a base de backend e infraestrutura Docker para upload multipart de víd
 - 403 `VIDEO_NOT_OWNED`: authenticated user does not own the video's channel
 - 404 `VIDEO_NOT_FOUND`: video ID does not exist
 - 409 `INVALID_UPLOAD_STATE`: video is not in `draft` or `multipart_upload_id` is unavailable, including after the 24-hour multipart abort while the draft awaits 7-day expiry
+- 409 `INVALID_UPLOAD_STATE`: video is already canceled (`error/UPLOAD_CANCELED`) or expired (`error/UPLOAD_EXPIRED`); neither upload can be resumed
 - 503 `STORAGE_UNAVAILABLE`: URL signing failed
 
 ---
@@ -465,7 +467,7 @@ This owner-only endpoint lists the multipart parts from storage so a client can 
 **Request headers:**
 - `Authorization: Bearer <access_token>`
 
-**Response 204:** No content. The API aborts the multipart upload in storage and marks the video `error` with `failure_category` `UPLOAD_CANCELED`.
+**Response 204:** No content. If `multipart_upload_id` is present, the API aborts the multipart upload in storage before marking the video `error` with `failure_category` `UPLOAD_CANCELED`. If the ID is already `null` because reconciliation aborted the multipart after 24 hours, the API does not call `AbortMultipartUpload` and still marks the video `error/UPLOAD_CANCELED`.
 
 **Error responses:**
 - 401 `UNAUTHORIZED`: missing or invalid access token
@@ -498,6 +500,7 @@ The API completes the multipart object, verifies the stored object and size, the
 - 403 `VIDEO_NOT_OWNED`: authenticated user does not own the video's channel
 - 404 `VIDEO_NOT_FOUND`: video does not exist
 - 409 `INVALID_UPLOAD_STATE`: upload cannot be completed from its current state
+- 409 `INVALID_UPLOAD_STATE`: video is already canceled (`error/UPLOAD_CANCELED`) or expired (`error/UPLOAD_EXPIRED`)
 - 422 `INVALID_MULTIPART_PARTS`: storage rejected the part sequence or ETags
 - 503 `STORAGE_UNAVAILABLE`: completion or object verification failed
 - 503 `QUEUE_UNAVAILABLE`: processing job could not be durably enqueued; reconciliation must recover the completed upload
