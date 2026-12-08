@@ -1,0 +1,15 @@
+FROM node:25.6.0-slim
+
+ARG FFMPEG_PACKAGE_VERSION=7:5.1.9-0+deb12u1
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg=${FFMPEG_PACKAGE_VERSION} \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /home/node/app
+
+COPY docker/video-worker-healthcheck.mjs ./docker/video-worker-healthcheck.mjs
+
+USER node
+
+CMD ["node", "docker/video-worker-healthcheck.mjs"]

@@ -12,6 +12,84 @@ services:
         condition: service_healthy
       mailpit:
         condition: service_started
+      minio:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      MINIO_ENDPOINT_INTERNAL: http://minio:9000
+      MINIO_ENDPOINT_PUBLIC: ${MINIO_ENDPOINT_PUBLIC:-http://localhost:9000}
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-streamtube-dev}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-streamtube-minio-dev-only}
+      MINIO_BUCKET: ${MINIO_BUCKET:-streamtube-videos-dev}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+
+  minio:
+    image: dappros/minio:RELEASE.2025-09-07T16-13-09Z
+    command: ["server", "/data", "--console-address", ":9001"]
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-streamtube-dev}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-streamtube-minio-dev-only}
+      MINIO_API_CORS_ALLOW_ORIGIN: ${MINIO_API_CORS_ALLOW_ORIGIN:-*}
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ["CMD", "minio", "--version"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  redis:
+    image: redis:8.12.1-alpine@sha256:87c61606a75b9881ae72965b6c1e3a6d676294877cad108035812c34b06b7434
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+
+  video-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.video-worker
+    init: true
+    command: ["node", "docker/video-worker-healthcheck.mjs"]
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_USERNAME: ${DB_USERNAME:-streamtube}
+      DB_PASSWORD: ${DB_PASSWORD:-streamtube}
+      DB_DATABASE: ${DB_DATABASE:-streamtube}
+      MINIO_ENDPOINT_INTERNAL: http://minio:9000
+      MINIO_ENDPOINT_PUBLIC: ${MINIO_ENDPOINT_PUBLIC:-http://localhost:9000}
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-streamtube-dev}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-streamtube-minio-dev-only}
+      MINIO_BUCKET: ${MINIO_BUCKET:-streamtube-videos-dev}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+    depends_on:
+      db:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then((response) => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
 
   db:
     image: postgres:17
@@ -32,5 +110,9 @@ services:
     ports:
       - "1025:1025"
       - "8025:8025"
+
+volumes:
+  minio-data:
+  redis-data:
 
 
