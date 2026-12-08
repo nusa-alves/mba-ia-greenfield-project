@@ -76,11 +76,13 @@ _Source files:_
 ### phase-03-videos/TD-01
 
 **Recommendation:** it fits the Docker-first development setup while avoiding ownership of production object-storage operations. Use an internal endpoint such as `http://minio:9000` for API/worker operations and a separately configured, publicly reachable endpoint (for example, `http://localhost:<published-port>` in local development) when signing client-facing URLs; the signed host must be reachable by the client and must not be rewritten after signing.
+**Bucket and key organization:** Use a private bucket per environment and stable prefixes for source videos and generated thumbnails, such as `videos/{videoId}/source` and `videos/{videoId}/thumbnails/{frameId}.jpg`. Keep the canonical video ID and object keys in the database; do not persist time-limited signed URLs as identifiers. Generate signed playback/download URLs when needed.
 **Libraries:** —
 
 ### phase-03-videos/TD-02
 
 **Recommendation:** it sends file data directly to object storage while retaining NestJS as the authorization and lifecycle control plane, matching the 10 GB performance goal without loading the API process with file bytes.
+**Multipart sizing constraint:** S3 permits at most 10,000 parts per upload; each non-final part must be at least 5 MiB, while the final part may be smaller. A 10 GB object needs about 1,908 parts at 5 MiB for decimal GB (2,048 if interpreted as 10 GiB), within the limit. Choose part size so `ceil(maximum object size / part size) <= 10,000`; increase it if the configured maximum grows.
 **Libraries:** —
 
 ### phase-03-videos/TD-03
@@ -272,4 +274,6 @@ _None._
 
 ### Docker infrastructure
 
-_No testing guide available — layer requirements deferred to implementation._
+| Artifact type | Required layers |
+|---------------|-----------------|
+| Docker Compose integration (storage, queue, worker) | Integration using real Compose services: upload and read an object from storage; enqueue and consume a processing job; verify worker transitions `draft → processing → ready` on success and `draft → processing → error` after terminal failure. |
