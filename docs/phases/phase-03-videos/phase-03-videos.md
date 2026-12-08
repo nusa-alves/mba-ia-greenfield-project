@@ -32,7 +32,7 @@ Entregar a base de backend e infraestrutura Docker para upload multipart de víd
 1. Atualizar `nestjs-project/compose.yaml` com o serviço `minio` usando `dappros/minio:RELEASE.2025-09-07T16-13-09Z`, volume persistente, portas locais e credenciais exclusivas de desenvolvimento; não usar nem espelhar `quay.io/minio/minio` (per `phase-03-videos/TD-01`).
 2. Adicionar o serviço `redis` com `redis:8.12.1-alpine@sha256:87c61606a75b9881ae72965b6c1e3a6d676294877cad108035812c34b06b7434` e healthcheck (per `phase-03-videos/TD-03`).
 3. Adicionar `video-worker` com imagem construída de `nestjs-project/Dockerfile.video-worker`, base `node:25.6.0-slim` e versão do pacote FFmpeg fixada na imagem; executar o entrypoint do worker definido em SI-03.8 (per `phase-03-videos/TD-05` e `TD-06`).
-4. Configurar os serviços na rede Compose existente, usando `minio` e `redis` como hosts internos, healthchecks e `depends_on` com condição saudável; manter o endpoint público de storage separado do endpoint interno.
+4. Configurar os serviços na rede Compose existente, usando `minio` e `redis` como hosts internos, healthchecks e `depends_on` com condição saudável; manter o endpoint público de storage separado do endpoint interno. Definir `MINIO_API_CORS_ALLOW_ORIGIN` no ambiente do serviço `minio` no Compose para as origens de desenvolvimento (valor local padrão `*`); não chamar `PutBucketCors`, pois CORS é habilitado por padrão no MinIO e as respostas CORS expõem `ETag` (per `library-refs.md`).
 
 **Tests:**
 
@@ -47,8 +47,6 @@ Entregar a base de backend e infraestrutura Docker para upload multipart de víd
 - `docker compose config` valida a configuração e `docker compose up -d minio redis video-worker` inicia os três serviços.
 - MinIO executa a release indicada; Redis executa v=8.12.1; o worker encontra `ffmpeg` e `ffprobe` no container.
 - API e worker alcançam storage e Redis pelos nomes `minio` e `redis`; credenciais de desenvolvimento não são usadas para produção.
-
----
 
 ---
 
@@ -153,15 +151,14 @@ Entregar a base de backend e infraestrutura Docker para upload multipart de víd
 
 1. Validar lista única de `part_numbers` dentro da faixa calculada para o upload e rejeitar vídeo fora de `draft`.
 2. Implementar geração de URL por `UploadPart` com o client de endpoint público, sem encaminhar bytes de vídeo pelo NestJS (per `phase-03-videos/TD-02` e `TD-04`).
-3. Configurar CORS do bucket para permitir o upload direto do browser e expor o header `ETag` usado na conclusão.
-4. Criar handler que devolva `parts` com `part_number`, `url` e `expires_in` conforme o API Contract.
+3. Criar handler que devolva `parts` com `part_number`, `url` e `expires_in` conforme o API Contract.
 
 **Tests:**
 
 | Artifact | Layer | Test file |
 |----------|-------|-----------|
 | Validação de partes e autorização | Unit: duplicidade, faixa inválida, vídeo ausente, não proprietário e estado inválido | `src/videos/upload-parts.service.spec.ts` |
-| URLs assinadas para `UploadPart` | Integration: usar MinIO real do Compose e URL assinada para enviar parte de fixture, verificar objeto/ETag e CORS sem mocks de storage | `src/videos/upload-parts.integration-spec.ts` |
+| ETag da parte enviada | Integration: confirmar que o `ETag` da resposta do MinIO real chega ao cliente via CORS | `src/videos/upload-parts.integration-spec.ts` |
 
 **Dependencies:** SI-03.4 — draft e multipart iniciados
 
@@ -301,11 +298,11 @@ Entregar a base de backend e infraestrutura Docker para upload multipart de víd
 
 **Route:** GET /videos/:videoId/stream; GET /videos/:videoId/download
 **Test Specs:** _pending /plan-test-specs_
-**Authorization:** público somente para vídeos `ready`
+**Authorization:** público; links são emitidos somente para vídeos `ready`
 
 **Technical actions:**
 
-1. Implementar consulta da chave de origem para vídeos `ready`; retornar `VIDEO_NOT_FOUND` para vídeo privado/inexistente e `VIDEO_NOT_READY` nos demais estados.
+1. Implementar consulta da chave de origem para vídeos `ready`; retornar `VIDEO_NOT_FOUND` somente quando o ID não existir e `VIDEO_NOT_READY` para vídeos existentes em `draft`, `processing` ou `error`.
 2. Assinar `GetObject` com o client configurado para o endpoint público, incluindo `Content-Disposition: attachment` apenas na URL de download (per `phase-03-videos/TD-01`, `TD-04` e `TD-09`).
 3. Criar handlers de streaming e download que retornem `url` e `expires_in`; manter os bytes fora do NestJS.
 
@@ -321,7 +318,7 @@ Entregar a base de backend e infraestrutura Docker para upload multipart de víd
 
 - Vídeo `ready` retorna link curto de streaming cujo objeto atende a requisição de byte range.
 - Link de download retorna o mesmo objeto com `Content-Disposition: attachment` assinado.
-- Vídeos em `draft`, `processing` ou `error` não expõem conteúdo.
+- Vídeos em `draft`, `processing` ou `error` retornam `VIDEO_NOT_READY` (409); somente um ID inexistente retorna `VIDEO_NOT_FOUND` (404).
 
 ---
 
@@ -332,7 +329,7 @@ Entregar a base de backend e infraestrutura Docker para upload multipart de víd
 **Technical actions:**
 
 1. Registrar via BullMQ Job Scheduler um job recorrente `video.reconcile` com ID estável e intervalo configurável.
-2. Implementar reconciliação idempotente no `VideoWorker`: re-enfileirar uploads concluídos sem job e abortar no MinIO multipart uploads incompletos com mais de 24 horas.
+2. Implementar reconciliação idempotente no `VideoWorker`: re-enfileirar uploads concluídos sem job e, para multipart uploads incompletos com mais de 24 horas, abortar no MinIO, definir `multipart_upload_id` como `null` e manter o vídeo em `draft` até a expiração de 7 dias.
 3. Abortar uploads de drafts sem conclusão após 7 dias configuráveis e atualizar status para `error` com `failure_category` `UPLOAD_EXPIRED`; preservar cancelados como `error/UPLOAD_CANCELED` (per `phase-03-videos/TD-08`).
 4. Usar chamadas explícitas ao MinIO para abortar multipart; não configurar lifecycle `AbortIncompleteMultipartUpload`, que não é suportado.
 
@@ -348,6 +345,7 @@ Entregar a base de backend e infraestrutura Docker para upload multipart de víd
 
 - Repetir `video.reconcile` não duplica jobs nem altera novamente um vídeo já reconciliado.
 - Draft incompleto com idade superior ao limite configurado de 7 dias termina em status `error` e `failure_category` `UPLOAD_EXPIRED` após abortar no storage.
+- Após 24 horas, multipart é abortado, `multipart_upload_id` fica `null` e o vídeo permanece `draft`; tentativas de retomar esse upload antes dos 7 dias retornam `INVALID_UPLOAD_STATE`.
 - Upload cancelado permanece com `failure_category` `UPLOAD_CANCELED`; nenhuma limpeza cria novo valor de status.
 - Upload concluído sem job pendente volta à fila e é processado pelo worker real.
 
@@ -381,7 +379,7 @@ Entregar a base de backend e infraestrutura Docker para upload multipart de víd
 
 **Relations:** `Channel` has many `Video`; each `Video` belongs to exactly one `Channel` through the explicit `channel_id` foreign key.
 **Indexes:** primary key on `id`; `(channel_id, created_at)` for channel-owned listing/lookup; `(status, updated_at)` for reconciliation scans.
-**Lifecycle:** create as `draft`; completion moves it to `processing`; successful metadata and thumbnail writes move it to `ready`; invalid input, exhausted bounded retries, user cancellation, or an upload draft expiring after 7 days without completion move it to `error` with a safe `failure_category`. User-canceled drafts use `failure_category` `UPLOAD_CANCELED`; drafts expired after the configurable 7-day completion window use `UPLOAD_EXPIRED`. Cancellation and expiration do not introduce another status. A UUID `id` is the single immutable identifier used by the API, object keys, and queue.
+**Lifecycle:** create as `draft`; completion moves it to `processing`; successful metadata and thumbnail writes move it to `ready`; invalid input, exhausted bounded retries, user cancellation, or an upload draft expiring after 7 days without completion move it to `error` with a safe `failure_category`. User-canceled drafts use `failure_category` `UPLOAD_CANCELED`; drafts expired after the configurable 7-day completion window use `UPLOAD_EXPIRED`. After 24 hours, reconciliation aborts an incomplete multipart upload, sets `multipart_upload_id` to `null`, and leaves the video in `draft` until the 7-day expiry; attempts to resume during this interval return `INVALID_UPLOAD_STATE`. Cancellation and expiration do not introduce another status. A UUID `id` is the single immutable identifier used by the API, object keys, and queue.
 
 ---
 
@@ -389,7 +387,7 @@ Entregar a base de backend e infraestrutura Docker para upload multipart de víd
 
 **Error response format:** `{ statusCode: number, error: string, message: string | string[] }`; `error` contains the stable domain code, per the inherited phase-02-auth convention.
 
-**Storage contract:** keep the bucket private and persist object keys, never expiring URLs. API/worker clients use the Docker service address `http://minio:9000`; a separate client signs browser-facing URLs against the public storage endpoint. The browser uploads parts directly to storage. Storage CORS must expose each part's `ETag` response header so completion can submit the ordered part list.
+**Storage contract:** keep the bucket private and persist object keys, never expiring URLs. API/worker clients use the Docker service address `http://minio:9000`; a separate client signs browser-facing URLs against the public storage endpoint. The browser uploads parts directly to storage. MinIO enables CORS by default; configure allowed origins with `MINIO_API_CORS_ALLOW_ORIGIN` in Compose, and verify that the response `ETag` reaches the client.
 
 #### POST /channels/:channelId/videos/uploads (SI-03.4)
 
@@ -435,8 +433,8 @@ Entregar a base de backend e infraestrutura Docker para upload multipart de víd
 - 400 `VALIDATION_ERROR`: malformed or out-of-range part numbers
 - 401 `UNAUTHORIZED`: missing or invalid access token
 - 403 `VIDEO_NOT_OWNED`: authenticated user does not own the video's channel
-- 404 `VIDEO_NOT_FOUND`: video does not exist
-- 409 `INVALID_UPLOAD_STATE`: video is not in `draft` or multipart upload is unavailable
+- 404 `VIDEO_NOT_FOUND`: video ID does not exist
+- 409 `INVALID_UPLOAD_STATE`: video is not in `draft` or `multipart_upload_id` is unavailable, including after the 24-hour multipart abort while the draft awaits 7-day expiry
 - 503 `STORAGE_UNAVAILABLE`: URL signing failed
 
 ---
@@ -449,13 +447,13 @@ Entregar a base de backend e infraestrutura Docker para upload multipart de víd
 **Response 200:**
 - `parts`: array of `{ part_number: integer, etag: string, size_bytes: integer }` for parts already received by storage, ordered by ascending `part_number`; empty array when no parts have been uploaded
 
-This owner-only endpoint lists the multipart parts from storage so a client can resume an interrupted upload and later submit the complete ordered part list.
+This owner-only endpoint lists the multipart parts from storage so a client can resume an interrupted upload and later submit the complete ordered part list. If reconciliation aborted the multipart after 24 hours, the video remains `draft` with `multipart_upload_id` null until day 7, and this endpoint returns `INVALID_UPLOAD_STATE`.
 
 **Error responses:**
 - 401 `UNAUTHORIZED`: missing or invalid access token
 - 403 `VIDEO_NOT_OWNED`: authenticated user does not own the video's channel
 - 404 `VIDEO_NOT_FOUND`: video does not exist
-- 409 `INVALID_UPLOAD_STATE`: video is not in `draft` or multipart upload is unavailable
+- 409 `INVALID_UPLOAD_STATE`: video is not in `draft` or `multipart_upload_id` is null/unavailable, including after the 24-hour abort while the draft remains `draft` until day 7
 - 409 `UPLOAD_CANCELED`: upload was canceled and cannot be resumed
 - 409 `UPLOAD_EXPIRED`: draft has expired and cannot be resumed
 - 503 `STORAGE_UNAVAILABLE`: listing parts failed
@@ -544,8 +542,8 @@ This management/status endpoint is restricted to the owning channel user. Public
 The endpoint is public for videos in `ready` state. A client streams from the returned storage URL; video bytes do not pass through NestJS.
 
 **Error responses:**
-- 404 `VIDEO_NOT_FOUND`: video does not exist or is not publicly available
-- 409 `VIDEO_NOT_READY`: processing has not produced a playable video
+- 404 `VIDEO_NOT_FOUND`: video ID does not exist
+- 409 `VIDEO_NOT_READY`: video exists with status `draft`, `processing` or `error`
 - 503 `STORAGE_UNAVAILABLE`: URL signing failed
 
 ---
@@ -557,8 +555,8 @@ The endpoint is public for videos in `ready` state. A client streams from the re
 - `expires_in`: integer
 
 **Error responses:**
-- 404 `VIDEO_NOT_FOUND`: video does not exist or is not publicly available
-- 409 `VIDEO_NOT_READY`: processing has not produced a downloadable video
+- 404 `VIDEO_NOT_FOUND`: video ID does not exist
+- 409 `VIDEO_NOT_READY`: video exists with status `draft`, `processing` or `error`
 - 503 `STORAGE_UNAVAILABLE`: URL signing failed
 
 ---
@@ -592,6 +590,8 @@ The endpoint is public for videos in `ready` state. A client streams from the re
 | `GET /videos/:videoId/stream` | ✓ — ready videos | ✓ — ready videos | ✓ |
 | `GET /videos/:videoId/download` | ✓ — ready videos | ✓ — ready videos | ✓ |
 
+Streaming and download are public for every `ready` video; existing videos in `draft`, `processing` or `error` return `VIDEO_NOT_READY` (409), and only a nonexistent ID returns `VIDEO_NOT_FOUND` (404).
+
 ---
 
 ### Error Catalog
@@ -601,12 +601,12 @@ The endpoint is public for videos in `ready` state. A client streams from the re
 | `UNAUTHORIZED` | 401 | Protected upload or management endpoint has no valid access token |
 | `CHANNEL_NOT_FOUND` | 404 | Upload initialization references a channel that does not exist |
 | `CHANNEL_NOT_OWNED` | 403 | Caller attempts to initialize an upload for another user's channel |
-| `VIDEO_NOT_FOUND` | 404 | Video ID is absent, or a public delivery request targets a non-public video |
+| `VIDEO_NOT_FOUND` | 404 | Video ID does not exist |
 | `VIDEO_NOT_OWNED` | 403 | Caller attempts to manage another user's video |
 | `VIDEO_TOO_LARGE` | 413 | Upload exceeds configured 10 GB maximum |
 | `INVALID_UPLOAD_STATE` | 409 | Multipart action is not valid for the video's current lifecycle state |
 | `INVALID_MULTIPART_PARTS` | 422 | Object storage rejects the supplied multipart part sequence or ETags |
-| `VIDEO_NOT_READY` | 409 | Streaming/download is requested before status is `ready` |
+| `VIDEO_NOT_READY` | 409 | Streaming/download requested for an existing video in `draft`, `processing` or `error` |
 | `UPLOAD_CANCELED` | 409 | A client attempts to resume a multipart upload canceled by the user; video status is `error` and `failure_category` is `UPLOAD_CANCELED` |
 | `UPLOAD_EXPIRED` | 409 | A client attempts to resume a draft that passed its configurable 7-day completion window; video status is `error` and `failure_category` is `UPLOAD_EXPIRED` |
 | `STORAGE_UNAVAILABLE` | 503 | MinIO cannot initialize/complete/verify an upload or sign a delivery URL |
@@ -641,7 +641,7 @@ The endpoint is public for videos in `ready` state. A client streams from the re
 
 #### `video.reconcile`
 
-**Queue:** BullMQ queue `video-processing`, scheduled by a stable scheduler ID.
+**Queue:** BullMQ queue `video-processing`.
 
 **Payload:**
 
@@ -652,10 +652,10 @@ The endpoint is public for videos in `ready` state. A client streams from the re
 }
 ```
 
-**Producer:** BullMQ Job Scheduler registered by the video queue module (per `phase-03-videos/TD-08`)
+**Producer:** BullMQ Job Scheduler registered with stable scheduler ID and configurable cadence in SI-03.11 (per `phase-03-videos/TD-08`)
 **Consumer:** `VideoWorker` reconciliation processor (per `phase-03-videos/TD-05`)
 **Trigger:** recurring schedule; cadence is configuration, not a fixed interval in this phase.
-**Delivery semantics:** at-least-once; reconciliation is idempotent. Abort incomplete multipart uploads older than configurable 24 hours. Drafts that have not completed within configurable 7 days are aborted in storage and moved to status `error` with `failure_category` `UPLOAD_EXPIRED`; user-canceled uploads are aborted and marked `error` with `failure_category` `UPLOAD_CANCELED`. Neither outcome introduces a new video status. Use explicit MinIO API calls because MinIO does not support `AbortIncompleteMultipartUpload` as a `PutBucketLifecycle` action. Re-enqueue completed uploads that lack processing work so queue outages cannot strand them (per `phase-03-videos/TD-08`).
+**Delivery semantics:** at-least-once; reconciliation is idempotent. Abort incomplete multipart uploads older than configurable 24 hours, set `multipart_upload_id` to `null`, and keep the video in `draft`; upload-resume endpoints return `INVALID_UPLOAD_STATE` until the 7-day expiry. Drafts that have not completed within configurable 7 days are aborted in storage when applicable and moved to status `error` with `failure_category` `UPLOAD_EXPIRED`; user-canceled uploads are aborted and marked `error` with `failure_category` `UPLOAD_CANCELED`. Neither outcome introduces a new video status. Use explicit MinIO API calls because MinIO does not support `AbortIncompleteMultipartUpload` as a `PutBucketLifecycle` action. Re-enqueue completed uploads that lack processing work so queue outages cannot strand them (per `phase-03-videos/TD-08`).
 
 ---
 

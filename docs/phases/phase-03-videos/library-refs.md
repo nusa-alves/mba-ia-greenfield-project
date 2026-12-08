@@ -72,6 +72,7 @@ sources_mtime:
 - This is a third-party copy, without the official image identifier for comparison. It is suitable for local development with test credentials; production use requires building the image from source.
 - Keep the MinIO service on the Compose network as `minio:9000`. The API and worker use this internal address; clients receive signed URLs created for the separate public endpoint.
 - Context7 MinIO docs confirm S3 multipart API operations and the lifecycle limitation described above. The current upstream distribution state is documented in the [MinIO repository](https://github.com/minio/minio), and the last known image release is [RELEASE.2025-09-07T16-13-09Z](https://github.com/minio/minio/releases/tag/RELEASE.2025-09-07T16-13-09Z).
+- **CORS verification (Context7, official MinIO docs):** `BucketCORS`/`PutBucketCors` is not supported or required; CORS is enabled by default for all buckets and HTTP verbs. Configure allowed origins globally with the `MINIO_API_CORS_ALLOW_ORIGIN` environment variable in the Compose service. MinIO exposes `ETag` in CORS responses by default; SI-03.5 verifies that the response header reaches the client. Sources: [MinIO S3 API compatibility](https://github.com/minio/docs/blob/main/source/reference/s3-api-compatibility.rst), [MinIO configuration reference](https://github.com/minio/minio/blob/master/docs/config/README.md), [MinIO CORS response headers](https://github.com/minio/minio/issues/5748).
 
 ### Redis Docker image
 
