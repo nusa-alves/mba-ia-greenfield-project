@@ -1,11 +1,11 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 0/11 completed
+**SIs:** 1/11 completed
 
 ### SI-03.1 — Provisionar infraestrutura Docker para vídeos
-- **Status:** in_progress
-- **Tests:** pending
+- **Status:** completed
+- **Tests:** 3 passing (`compose-services.integration-spec.ts`)
 - **Observations:** none
 
 ### SI-03.2 — Persistir vídeos ligados ao canal
