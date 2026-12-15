@@ -12,6 +12,6 @@ export const AppDataSource = new DataSource({
   password: dbConfig.password,
   database: dbConfig.name,
   synchronize: false,
-  migrations: ['src/database/migrations/*.ts'],
+  migrations: ['src/database/migrations/[0-9]*.ts'],
   entities: ['src/**/*.entity.ts'],
 });

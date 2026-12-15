@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 1/11 completed
+**SIs:** 2/11 completed
 
 ### SI-03.1 — Provisionar infraestrutura Docker para vídeos
 - **Status:** completed
@@ -9,9 +9,11 @@
 - **Observations:** none
 
 ### SI-03.2 — Persistir vídeos ligados ao canal
-- **Status:** pending
-- **Tests:** pending
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 7 passing (entity integration, migration integration, module compilation)
+- **Observations:**
+  - Applied the two existing migrations to the initially empty development database before generating `CreateVideos`, so the new migration contains only the `videos` table.
+  - TypeORM CLI required `DB_HOST=db` and `DB_NAME=streamtube` for its one-off commands; the API Compose service does not currently set these values and the database config falls back to `localhost`. This pre-existing Docker configuration mismatch is a follow-up outside SI-03.2.
 
 ### SI-03.3 — Configurar storage S3 e fila BullMQ
 - **Status:** pending
