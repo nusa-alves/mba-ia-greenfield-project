@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 2/11 completed
+**SIs:** 3/11 completed
 
 ### SI-03.1 — Provisionar infraestrutura Docker para vídeos
 - **Status:** completed
@@ -16,9 +16,12 @@
   - The local `nestjs-project/.env` was absent; copying `.env.example` to `.env` supplies `DB_HOST=db` for the TypeORM CLI. `DB_NAME` was not required because its configured default is `streamtube`; this was not a Compose failure.
 
 ### SI-03.3 — Configurar storage S3 e fila BullMQ
-- **Status:** pending
-- **Tests:** pending
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 3 passing (module compilation, MinIO and Redis integration)
+- **Observations:**
+  - Added `ioredis@5.11.1` because BullMQ `6.7.12` declares it as an optional peer and its Redis connection-options path failed without the client installed.
+  - Compose CLI could not parse the existing local environment file; left it untouched and used the already-running containers directly for installation and tests.
+  - Compose failed to read `.env` because `MAIL_FROM` did not quote the entire value, following the format inherited from `.env.example`. This was corrected only in the local `.env`; the project's `.env.example` was not changed.
 
 ### SI-03.4 — Iniciar upload e criar rascunho
 - **Status:** pending

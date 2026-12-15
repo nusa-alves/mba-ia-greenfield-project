@@ -59,6 +59,12 @@ sources_mtime:
 - Context7's current BullMQ docs show `upsertJobScheduler` as an idempotent upsert for recurring jobs, scheduler templates with attempts/backoff, and Worker consumption. The docs are current; BullMQ 6.7.12 was confirmed separately via npm.
 - Sources: [BullMQ Job Schedulers](https://docs.bullmq.io/guide/job-schedulers), [BullMQ retries](https://docs.bullmq.io/guide/retrying-failing-jobs)
 
+### ioredis
+
+- **Pinned version:** `5.11.1`, fixed in `nestjs-project/package.json` and `package-lock.json`. It satisfies BullMQ `6.7.12`'s optional `ioredis` peer dependency (`>=5.0.0`) while staying on the v5 release line.
+- BullMQ accepts Redis connection options such as `host` and `port`, but the runtime failed to load its Redis client when `ioredis` was absent. Install this peer explicitly so the NestJS BullMQ integration can open its Redis connection; this was confirmed by the SI-03.3 integration test.
+- Sources: [BullMQ 6.7.12 package metadata](https://github.com/taskforcesh/bullmq/blob/v6.7.12/package.json), [ioredis 5.11.1 release](https://github.com/redis/ioredis/releases/tag/v5.11.1), [BullMQ connections](https://docs.bullmq.io/guide/connections)
+
 ### FFmpeg and ffprobe system binaries
 
 - These are system command-line programs, not npm dependencies. Install the FFmpeg package in the dedicated `video-worker` image; it provides `ffmpeg` and `ffprobe`. Do not add a Node wrapper package for TD-06.
