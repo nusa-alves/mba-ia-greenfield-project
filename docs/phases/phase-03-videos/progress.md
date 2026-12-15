@@ -13,7 +13,7 @@
 - **Tests:** 7 passing (entity integration, migration integration, module compilation)
 - **Observations:**
   - Applied the two existing migrations to the initially empty development database before generating `CreateVideos`, so the new migration contains only the `videos` table.
-  - TypeORM CLI required `DB_HOST=db` and `DB_NAME=streamtube` for its one-off commands; the API Compose service does not currently set these values and the database config falls back to `localhost`. This pre-existing Docker configuration mismatch is a follow-up outside SI-03.2.
+  - The local `nestjs-project/.env` was absent; copying `.env.example` to `.env` supplies `DB_HOST=db` for the TypeORM CLI. `DB_NAME` was not required because its configured default is `streamtube`; this was not a Compose failure.
 
 ### SI-03.3 — Configurar storage S3 e fila BullMQ
 - **Status:** pending
