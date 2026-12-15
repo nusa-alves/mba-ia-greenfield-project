@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 3/11 completed
+**SIs:** 4/11 completed
 
 ### SI-03.1 — Provisionar infraestrutura Docker para vídeos
 - **Status:** completed
@@ -24,8 +24,8 @@
   - Compose failed to read `.env` because `MAIL_FROM` did not quote the entire value, following the format inherited from `.env.example`. This was corrected only in the local `.env`; the project's `.env.example` was not changed.
 
 ### SI-03.4 — Iniciar upload e criar rascunho
-- **Status:** pending
-- **Tests:** pending
+- **Status:** completed
+- **Tests:** 9 passing (4 unit, 2 integration, 2 e2e, 1 module compilation)
 - **Observations:** none
 
 ### SI-03.5 — Gerar URLs assinadas para partes do upload
