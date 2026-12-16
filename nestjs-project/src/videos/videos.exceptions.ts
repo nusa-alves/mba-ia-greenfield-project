@@ -29,3 +29,27 @@ export class StorageUnavailableException extends DomainException {
     super('STORAGE_UNAVAILABLE', 503, 'Object storage is unavailable');
   }
 }
+
+export class VideoNotFoundException extends DomainException {
+  constructor() {
+    super('VIDEO_NOT_FOUND', 404, 'Video was not found');
+  }
+}
+
+export class VideoNotOwnedException extends DomainException {
+  constructor() {
+    super('VIDEO_NOT_OWNED', 403, 'Video is not owned by the caller');
+  }
+}
+
+export class InvalidUploadStateException extends DomainException {
+  constructor() {
+    super('INVALID_UPLOAD_STATE', 409, 'Video has no active multipart upload');
+  }
+}
+
+export class InvalidPartNumbersException extends DomainException {
+  constructor() {
+    super('VALIDATION_ERROR', 400, 'Part numbers are outside the upload range');
+  }
+}

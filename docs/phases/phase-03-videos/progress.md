@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 4/11 completed
+**SIs:** 5/11 completed
 
 ### SI-03.1 — Provisionar infraestrutura Docker para vídeos
 - **Status:** completed
@@ -30,8 +30,8 @@
   - Set the Jest E2E timeout to 120 seconds after measuring `TestingModule.compile()` at approximately 10.9 seconds while compiling the application module graph.
 
 ### SI-03.5 — Gerar URLs assinadas para partes do upload
-- **Status:** pending
-- **Tests:** pending
+- **Status:** completed
+- **Tests:** 12 passing (5 unit, 1 integration, 6 e2e)
 - **Observations:** none
 
 ### SI-03.6 — Listar partes e cancelar upload multipart

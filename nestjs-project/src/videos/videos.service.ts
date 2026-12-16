@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { ConfigType } from '@nestjs/config';
+import type { ConfigType } from '@nestjs/config';
 import { Repository } from 'typeorm';
 import videoUploadConfig from './video-upload.config';
+import { calculateUploadPartSizeBytes } from './video-upload.util';
 import { Video, VideoStatus } from './video.entity';
 import { StorageService } from './storage.service';
 import { ChannelsService } from '../channels/channels.service';
@@ -14,9 +15,6 @@ import {
   StorageUnavailableException,
   VideoTooLargeException,
 } from './videos.exceptions';
-
-const MIN_PART_SIZE_BYTES = 5 * 1024 * 1024;
-const MAX_PARTS = 10_000;
 
 export interface VideoUploadInput {
   original_filename: string;
@@ -61,10 +59,7 @@ export class VideosService {
 
     const id = randomUUID();
     const objectKey = `videos/${id}/source`;
-    const partSizeBytes = Math.max(
-      MIN_PART_SIZE_BYTES,
-      Math.ceil(input.size_bytes / MAX_PARTS),
-    );
+    const partSizeBytes = calculateUploadPartSizeBytes(input.size_bytes);
 
     let uploadId: string;
     try {

@@ -1,0 +1,3 @@
+export const MIN_UPLOAD_PART_SIZE_BYTES = 5 * 1024 * 1024;
+export const MAX_UPLOAD_PARTS = 10_000;
+export const VIDEO_PART_URL_EXPIRES_SECONDS = 900;
