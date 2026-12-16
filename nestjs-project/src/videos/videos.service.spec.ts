@@ -7,7 +7,10 @@ import { VideosService } from './videos.service';
 
 describe('VideosService', () => {
   let service: VideosService;
-  let videos: jest.Mocked<Pick<Repository<Video>, 'create' | 'save'>>;
+  let videos: {
+    create: jest.Mock<Video, [value: unknown]>;
+    save: jest.Mock<Promise<Video>, [entity: Video]>;
+  };
   let channels: jest.Mocked<Pick<ChannelsService, 'findById'>>;
   let storage: jest.Mocked<
     Pick<StorageService, 'createMultipartUpload' | 'abortMultipartUpload'>
@@ -22,8 +25,10 @@ describe('VideosService', () => {
 
   beforeEach(() => {
     videos = {
-      create: jest.fn((value) => value as Video),
-      save: jest.fn().mockResolvedValue({} as Video),
+      create: jest.fn<Video, [value: unknown]>((value) => value as Video),
+      save: jest
+        .fn<Promise<Video>, [entity: Video]>()
+        .mockResolvedValue({} as Video),
     };
     channels = { findById: jest.fn().mockResolvedValue(channel) };
     storage = {

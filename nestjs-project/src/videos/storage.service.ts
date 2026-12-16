@@ -19,7 +19,7 @@ import {
   OnModuleDestroy,
   OnModuleInit,
 } from '@nestjs/common';
-import { ConfigType } from '@nestjs/config';
+import type { ConfigType } from '@nestjs/config';
 import storageConfig from '../config/storage.config';
 import { STORAGE_CLIENT } from './storage.constants';
 
