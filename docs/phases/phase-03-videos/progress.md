@@ -26,7 +26,8 @@
 ### SI-03.4 — Iniciar upload e criar rascunho
 - **Status:** completed
 - **Tests:** 11 passing (4 unit, 2 integration, 4 e2e, 1 module compilation)
-- **Observations:** none
+- **Observations:**
+  - Set the Jest E2E timeout to 120 seconds after measuring `TestingModule.compile()` at approximately 10.9 seconds while compiling the application module graph.
 
 ### SI-03.5 — Gerar URLs assinadas para partes do upload
 - **Status:** pending
