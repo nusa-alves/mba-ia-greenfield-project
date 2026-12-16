@@ -4,10 +4,12 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import { DataSource, Repository } from 'typeorm';
 import { JwtService } from '@nestjs/jwt';
+import { ThrottlerStorage, ThrottlerStorageService } from '@nestjs/throttler';
 import { AppModule } from '../src/app.module';
 import { Channel } from '../src/channels/entities/channel.entity';
 import { DomainExceptionFilter } from '../src/common/filters/domain-exception.filter';
 import { ValidationExceptionFilter } from '../src/common/filters/validation-exception.filter';
+import { UnauthorizedExceptionFilter } from '../src/common/filters/unauthorized-exception.filter';
 import { StorageService } from '../src/videos/storage.service';
 import { Video } from '../src/videos/video.entity';
 import { User } from '../src/users/entities/user.entity';
@@ -20,6 +22,7 @@ describe('POST /channels/:channelId/videos/uploads (e2e)', () => {
   let videos: Repository<Video>;
   let jwt: JwtService;
   let storage: StorageService;
+  let throttlerStorage: ThrottlerStorageService;
 
   beforeAll(async () => {
     const module = await Test.createTestingModule({ imports: [AppModule] }).compile();
@@ -31,7 +34,11 @@ describe('POST /channels/:channelId/videos/uploads (e2e)', () => {
         transform: true,
       }),
     );
-    app.useGlobalFilters(new DomainExceptionFilter(), new ValidationExceptionFilter());
+    app.useGlobalFilters(
+      new DomainExceptionFilter(),
+      new ValidationExceptionFilter(),
+      new UnauthorizedExceptionFilter(),
+    );
     await app.init();
     dataSource = module.get(DataSource);
     users = dataSource.getRepository(User);
@@ -39,6 +46,7 @@ describe('POST /channels/:channelId/videos/uploads (e2e)', () => {
     videos = dataSource.getRepository(Video);
     jwt = module.get(JwtService);
     storage = module.get(StorageService);
+    throttlerStorage = module.get<ThrottlerStorageService>(ThrottlerStorage);
   }, 300000);
 
   afterAll(async () => {
@@ -49,6 +57,7 @@ describe('POST /channels/:channelId/videos/uploads (e2e)', () => {
     await dataSource.query('DELETE FROM "videos"');
     await dataSource.query('DELETE FROM "channels"');
     await dataSource.query('DELETE FROM "users"');
+    throttlerStorage.storage.clear();
   });
 
   async function createChannel(email: string): Promise<{ channel: Channel; token: string }> {
@@ -114,6 +123,45 @@ describe('POST /channels/:channelId/videos/uploads (e2e)', () => {
       .send({ ...body, size_bytes: 10_000_000_001 })
       .expect(413)
       .expect(({ body: error }) => expect(error.error).toBe('VIDEO_TOO_LARGE'));
+    expect(await videos.count()).toBe(0);
+  }, 20000);
+
+  it('rejects requests without an access token with 401 UNAUTHORIZED and creates no draft', async () => {
+    const { channel } = await createChannel('upload-unauthenticated@example.com');
+
+    await request(app.getHttpServer())
+      .post(`/channels/${channel.id}/videos/uploads`)
+      .send({ original_filename: 'clip.mp4', content_type: 'video/mp4', size_bytes: 2048 })
+      .expect(401)
+      .expect(({ body: error }) => expect(error.error).toBe('UNAUTHORIZED'));
+
+    expect(await videos.count()).toBe(0);
+  }, 20000);
+
+  it('rejects invalid request bodies with 400 VALIDATION_ERROR and creates no draft', async () => {
+    const { channel, token } = await createChannel('upload-invalid-body@example.com');
+    const validBody = {
+      original_filename: 'clip.mp4',
+      content_type: 'video/mp4',
+      size_bytes: 2048,
+    };
+    const invalidBodies = [
+      {},
+      { ...validBody, size_bytes: -1 },
+      { ...validBody, size_bytes: 1.5 },
+      { ...validBody, original_filename: '' },
+      { ...validBody, original_filename: 'a'.repeat(256) },
+    ];
+
+    for (const body of invalidBodies) {
+      await request(app.getHttpServer())
+        .post(`/channels/${channel.id}/videos/uploads`)
+        .set('Authorization', `Bearer ${token}`)
+        .send(body)
+        .expect(400)
+        .expect(({ body: error }) => expect(error.error).toBe('VALIDATION_ERROR'));
+    }
+
     expect(await videos.count()).toBe(0);
   }, 20000);
 });

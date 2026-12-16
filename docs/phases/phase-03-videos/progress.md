@@ -25,7 +25,7 @@
 
 ### SI-03.4 — Iniciar upload e criar rascunho
 - **Status:** completed
-- **Tests:** 9 passing (4 unit, 2 integration, 2 e2e, 1 module compilation)
+- **Tests:** 11 passing (4 unit, 2 integration, 4 e2e, 1 module compilation)
 - **Observations:** none
 
 ### SI-03.5 — Gerar URLs assinadas para partes do upload
