@@ -54,7 +54,10 @@ describe('VideosService (integration)', () => {
 
   async function createChannel(): Promise<Channel> {
     const user = await users.save(
-      users.create({ email: `${randomUUID()}@example.com`, password: 'hashed' }),
+      users.create({
+        email: `${randomUUID()}@example.com`,
+        password: 'hashed',
+      }),
     );
     return channels.save(
       channels.create({

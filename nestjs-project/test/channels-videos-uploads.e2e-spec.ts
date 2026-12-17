@@ -14,6 +14,18 @@ import { StorageService } from '../src/videos/storage.service';
 import { Video } from '../src/videos/video.entity';
 import { User } from '../src/users/entities/user.entity';
 
+interface StartVideoUploadResponse {
+  id: string;
+  status: string;
+  upload_id: string;
+  part_size_bytes: number;
+  object_key: string;
+}
+
+interface ApiErrorResponse {
+  error: string;
+}
+
 describe('POST /channels/:channelId/videos/uploads (e2e)', () => {
   let app: INestApplication<App>;
   let dataSource: DataSource;
@@ -25,7 +37,9 @@ describe('POST /channels/:channelId/videos/uploads (e2e)', () => {
   let throttlerStorage: ThrottlerStorageService;
 
   beforeAll(async () => {
-    const module = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    const module = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
     app = module.createNestApplication();
     app.useGlobalPipes(
       new ValidationPipe({
@@ -60,10 +74,16 @@ describe('POST /channels/:channelId/videos/uploads (e2e)', () => {
     throttlerStorage.storage.clear();
   });
 
-  async function createChannel(email: string): Promise<{ channel: Channel; token: string }> {
+  async function createChannel(
+    email: string,
+  ): Promise<{ channel: Channel; token: string }> {
     const user = await users.save(users.create({ email, password: 'hashed' }));
     const channel = await channels.save(
-      channels.create({ name: 'E2E Channel', nickname: `e2e-${user.id.slice(0, 8)}`, user_id: user.id }),
+      channels.create({
+        name: 'E2E Channel',
+        nickname: `e2e-${user.id.slice(0, 8)}`,
+        user_id: user.id,
+      }),
     );
     return {
       channel,
@@ -73,73 +93,110 @@ describe('POST /channels/:channelId/videos/uploads (e2e)', () => {
 
   it('creates a draft and returns its multipart upload details', async () => {
     const { channel, token } = await createChannel('upload-owner@example.com');
+    const stringMatcher = expect.any(String) as unknown as string;
+    const numberMatcher = expect.any(Number) as unknown as number;
+    const objectKeyMatcher = expect.stringMatching(
+      /^videos\/.+\/source$/,
+    ) as unknown as string;
     const response = await request(app.getHttpServer())
       .post(`/channels/${channel.id}/videos/uploads`)
       .set('Authorization', `Bearer ${token}`)
-      .send({ original_filename: 'clip.mp4', content_type: 'video/mp4', size_bytes: 2048 })
+      .send({
+        original_filename: 'clip.mp4',
+        content_type: 'video/mp4',
+        size_bytes: 2048,
+      })
       .expect(201);
+    const uploadResponse = response.body as StartVideoUploadResponse;
 
     expect(response.body).toMatchObject({
-      id: expect.any(String),
+      id: stringMatcher,
       status: 'draft',
-      upload_id: expect.any(String),
-      part_size_bytes: expect.any(Number),
-      object_key: expect.stringMatching(/^videos\/.+\/source$/),
+      upload_id: stringMatcher,
+      part_size_bytes: numberMatcher,
+      object_key: objectKeyMatcher,
     });
-    const draft = await videos.findOneByOrFail({ id: response.body.id });
+    const draft = await videos.findOneByOrFail({ id: uploadResponse.id });
     expect(draft).toMatchObject({
       title: 'clip.mp4',
       channel_id: channel.id,
-      multipart_upload_id: response.body.upload_id,
+      multipart_upload_id: uploadResponse.upload_id,
     });
     const parts = await storage.listParts(
-      response.body.object_key,
-      response.body.upload_id,
+      uploadResponse.object_key,
+      uploadResponse.upload_id,
     );
     expect(parts.Parts ?? []).toEqual([]);
-    await storage.abortMultipartUpload(response.body.object_key, response.body.upload_id);
+    await storage.abortMultipartUpload(
+      uploadResponse.object_key,
+      uploadResponse.upload_id,
+    );
   }, 20000);
 
   it('rejects unowned, nonexistent, and oversized uploads without creating drafts', async () => {
-    const { channel: ownedChannel, token } = await createChannel('upload-owner-2@example.com');
-    const { channel: otherChannel } = await createChannel('other-owner@example.com');
-    const body = { original_filename: 'clip.mp4', content_type: 'video/mp4', size_bytes: 2048 };
+    const { channel: ownedChannel, token } = await createChannel(
+      'upload-owner-2@example.com',
+    );
+    const { channel: otherChannel } = await createChannel(
+      'other-owner@example.com',
+    );
+    const body = {
+      original_filename: 'clip.mp4',
+      content_type: 'video/mp4',
+      size_bytes: 2048,
+    };
 
     await request(app.getHttpServer())
       .post(`/channels/${otherChannel.id}/videos/uploads`)
       .set('Authorization', `Bearer ${token}`)
       .send(body)
       .expect(403)
-      .expect(({ body: error }) => expect(error.error).toBe('CHANNEL_NOT_OWNED'));
+      .expect(({ body }) =>
+        expect((body as ApiErrorResponse).error).toBe('CHANNEL_NOT_OWNED'),
+      );
     await request(app.getHttpServer())
       .post('/channels/11111111-1111-4111-8111-111111111111/videos/uploads')
       .set('Authorization', `Bearer ${token}`)
       .send(body)
       .expect(404)
-      .expect(({ body: error }) => expect(error.error).toBe('CHANNEL_NOT_FOUND'));
+      .expect(({ body }) =>
+        expect((body as ApiErrorResponse).error).toBe('CHANNEL_NOT_FOUND'),
+      );
     await request(app.getHttpServer())
       .post(`/channels/${ownedChannel.id}/videos/uploads`)
       .set('Authorization', `Bearer ${token}`)
       .send({ ...body, size_bytes: 10_000_000_001 })
       .expect(413)
-      .expect(({ body: error }) => expect(error.error).toBe('VIDEO_TOO_LARGE'));
+      .expect(({ body }) =>
+        expect((body as ApiErrorResponse).error).toBe('VIDEO_TOO_LARGE'),
+      );
     expect(await videos.count()).toBe(0);
   }, 20000);
 
   it('rejects requests without an access token with 401 UNAUTHORIZED and creates no draft', async () => {
-    const { channel } = await createChannel('upload-unauthenticated@example.com');
+    const { channel } = await createChannel(
+      'upload-unauthenticated@example.com',
+    );
 
     await request(app.getHttpServer())
       .post(`/channels/${channel.id}/videos/uploads`)
-      .send({ original_filename: 'clip.mp4', content_type: 'video/mp4', size_bytes: 2048 })
+      .send({
+        original_filename: 'clip.mp4',
+        content_type: 'video/mp4',
+        size_bytes: 2048,
+      })
       .expect(401)
-      .expect(({ body: error }) => expect(error.error).toBe('UNAUTHORIZED'));
+      .expect(({ body }) =>
+        expect((body as ApiErrorResponse).error).toBe('UNAUTHORIZED'),
+      );
 
     expect(await videos.count()).toBe(0);
   }, 20000);
 
   it('rejects invalid request bodies with 400 VALIDATION_ERROR and creates no draft', async () => {
-    const { channel, token } = await createChannel('upload-invalid-body@example.com');
+    const { channel, token } = await createChannel(
+      'upload-invalid-body@example.com',
+    );
     const validBody = {
       original_filename: 'clip.mp4',
       content_type: 'video/mp4',
@@ -159,7 +216,9 @@ describe('POST /channels/:channelId/videos/uploads (e2e)', () => {
         .set('Authorization', `Bearer ${token}`)
         .send(body)
         .expect(400)
-        .expect(({ body: error }) => expect(error.error).toBe('VALIDATION_ERROR'));
+        .expect(({ body }) =>
+          expect((body as ApiErrorResponse).error).toBe('VALIDATION_ERROR'),
+        );
     }
 
     expect(await videos.count()).toBe(0);

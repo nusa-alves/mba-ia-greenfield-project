@@ -28,6 +28,18 @@ interface UploadFixture {
   token: string;
 }
 
+interface UploadPartsResponse {
+  parts: Array<{
+    part_number: number;
+    url: string;
+    expires_in: number;
+  }>;
+}
+
+interface ApiErrorResponse {
+  error: string;
+}
+
 describe('POST /videos/:videoId/uploads/parts (e2e)', () => {
   let app: INestApplication<App>;
   let dataSource: DataSource;
@@ -42,7 +54,9 @@ describe('POST /videos/:videoId/uploads/parts (e2e)', () => {
   let openUploads: Array<{ objectKey: string; uploadId: string }> = [];
 
   beforeAll(async () => {
-    const module = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    const module = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
     app = module.createNestApplication();
     app.useGlobalPipes(
       new ValidationPipe({
@@ -187,27 +201,30 @@ describe('POST /videos/:videoId/uploads/parts (e2e)', () => {
 
   it('returns one public signed URL per requested part number', async () => {
     const upload = await createActiveUpload('parts-owner@example.com');
+    const stringMatcher = expect.any(String) as unknown as string;
     const response = await request(app.getHttpServer())
       .post(`/videos/${upload.videoId}/uploads/parts`)
       .set('Authorization', `Bearer ${upload.token}`)
       .send({ part_numbers: [1, 2] })
       .expect(200);
+    const uploadPartsResponse = response.body as UploadPartsResponse;
 
-    expect(response.body.parts).toHaveLength(2);
-    expect(response.body.parts).toEqual([
+    expect(uploadPartsResponse.parts).toHaveLength(2);
+    expect(uploadPartsResponse.parts).toEqual([
       {
         part_number: 1,
-        url: expect.any(String),
+        url: stringMatcher,
         expires_in: 900,
       },
       {
         part_number: 2,
-        url: expect.any(String),
+        url: stringMatcher,
         expires_in: 900,
       },
     ]);
-    expect(new URL(response.body.parts[0].url).host).toBe(
-      new URL(process.env.MINIO_ENDPOINT_PUBLIC ?? 'http://localhost:9000').host,
+    expect(new URL(uploadPartsResponse.parts[0].url).host).toBe(
+      new URL(process.env.MINIO_ENDPOINT_PUBLIC ?? 'http://localhost:9000')
+        .host,
     );
   }, 20000);
 
@@ -229,9 +246,14 @@ describe('POST /videos/:videoId/uploads/parts (e2e)', () => {
       response.headers['access-control-allow-origin'],
     );
     expect(
-      response.headers['access-control-expose-headers']?.toString().toLowerCase(),
+      response.headers['access-control-expose-headers']
+        ?.toString()
+        .toLowerCase(),
     ).toContain('etag');
-    const storedParts = await storage.listParts(upload.objectKey, upload.uploadId);
+    const storedParts = await storage.listParts(
+      upload.objectKey,
+      upload.uploadId,
+    );
     expect(storedParts.Parts?.[0]?.ETag).toBe(response.headers.etag);
   }, 30000);
 
@@ -244,7 +266,9 @@ describe('POST /videos/:videoId/uploads/parts (e2e)', () => {
       .post(endpoint)
       .send({ part_numbers: [1] })
       .expect(401)
-      .expect(({ body }) => expect(body.error).toBe('UNAUTHORIZED'));
+      .expect(({ body }) =>
+        expect((body as ApiErrorResponse).error).toBe('UNAUTHORIZED'),
+      );
 
     expect(signPart).not.toHaveBeenCalled();
     signPart.mockRestore();
@@ -261,7 +285,9 @@ describe('POST /videos/:videoId/uploads/parts (e2e)', () => {
         .set('Authorization', `Bearer ${upload.token}`)
         .send({ part_numbers: partNumbers })
         .expect(400)
-        .expect(({ body }) => expect(body.error).toBe('VALIDATION_ERROR'));
+        .expect(({ body }) =>
+          expect((body as ApiErrorResponse).error).toBe('VALIDATION_ERROR'),
+        );
     }
 
     expect(signPart).not.toHaveBeenCalled();
@@ -281,7 +307,9 @@ describe('POST /videos/:videoId/uploads/parts (e2e)', () => {
       .set('Authorization', `Bearer ${other.token}`)
       .send({ part_numbers: [1] })
       .expect(403)
-      .expect(({ body }) => expect(body.error).toBe('VIDEO_NOT_OWNED'));
+      .expect(({ body }) =>
+        expect((body as ApiErrorResponse).error).toBe('VIDEO_NOT_OWNED'),
+      );
 
     const inactive = await createInactiveVideo(
       'parts-no-multipart@example.com',
@@ -292,7 +320,9 @@ describe('POST /videos/:videoId/uploads/parts (e2e)', () => {
       .set('Authorization', `Bearer ${inactive.token}`)
       .send({ part_numbers: [1] })
       .expect(409)
-      .expect(({ body }) => expect(body.error).toBe('INVALID_UPLOAD_STATE'));
+      .expect(({ body }) =>
+        expect((body as ApiErrorResponse).error).toBe('INVALID_UPLOAD_STATE'),
+      );
 
     expect(
       (await storage.listParts(upload.objectKey, upload.uploadId)).Parts ?? [],
@@ -314,7 +344,9 @@ describe('POST /videos/:videoId/uploads/parts (e2e)', () => {
         .set('Authorization', `Bearer ${video.token}`)
         .send({ part_numbers: [1] })
         .expect(409)
-        .expect(({ body }) => expect(body.error).toBe('INVALID_UPLOAD_STATE'));
+        .expect(({ body }) =>
+          expect((body as ApiErrorResponse).error).toBe('INVALID_UPLOAD_STATE'),
+        );
     }
   }, 20000);
 });

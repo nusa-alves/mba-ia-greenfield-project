@@ -21,5 +21,8 @@ export const envValidationSchema = Joi.object({
   MAIL_PORT: Joi.number().default(1025),
   MAIL_FROM: Joi.string().default('"StreamTube" <noreply@streamtube.com>'),
   SWAGGER_ENABLED: Joi.string().valid('true', 'false').default('false'),
-  VIDEO_MAX_SIZE_BYTES: Joi.number().integer().positive().default(10_000_000_000),
+  VIDEO_MAX_SIZE_BYTES: Joi.number()
+    .integer()
+    .positive()
+    .default(10_000_000_000),
 });

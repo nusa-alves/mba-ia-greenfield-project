@@ -3,7 +3,8 @@ import { readFile } from 'node:fs/promises';
 import { createConnection } from 'node:net';
 import { join } from 'node:path';
 
-const minioEndpoint = process.env.MINIO_ENDPOINT_INTERNAL ?? 'http://minio:9000';
+const minioEndpoint =
+  process.env.MINIO_ENDPOINT_INTERNAL ?? 'http://minio:9000';
 const workerEndpoint = 'http://video-worker:8080/health';
 const redisHost = process.env.REDIS_HOST ?? 'redis';
 const redisPort = Number(process.env.REDIS_PORT ?? 6379);
@@ -19,7 +20,9 @@ function redisInfo(): Promise<string> {
       if (response.includes('redis_version:')) socket.end();
     });
     socket.on('end', () => resolve(response));
-    socket.on('timeout', () => socket.destroy(new Error('Redis INFO timed out')));
+    socket.on('timeout', () =>
+      socket.destroy(new Error('Redis INFO timed out')),
+    );
     socket.on('error', reject);
   });
 }
@@ -45,8 +48,13 @@ describe('Compose video infrastructure', () => {
   }, 35_000);
 
   it('runs the pinned Redis release and resolves Compose service DNS', async () => {
-    await expect(lookup('minio')).resolves.toMatchObject({ address: expect.any(String) });
-    await expect(lookup(redisHost)).resolves.toMatchObject({ address: expect.any(String) });
+    const stringMatcher = expect.any(String) as unknown as string;
+    await expect(lookup('minio')).resolves.toMatchObject({
+      address: stringMatcher,
+    });
+    await expect(lookup(redisHost)).resolves.toMatchObject({
+      address: stringMatcher,
+    });
 
     const info = await redisInfo();
     expect(info).toContain('redis_version:8.12.1');

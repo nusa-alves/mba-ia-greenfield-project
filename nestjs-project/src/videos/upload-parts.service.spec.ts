@@ -29,7 +29,9 @@ describe('UploadPartsService', () => {
     storage = {
       presignUploadPart: jest
         .fn()
-        .mockImplementation(async (_key, _uploadId, number) => `signed-${number}`),
+        .mockImplementation((_key, _uploadId, number) =>
+          Promise.resolve(`signed-${number}`),
+        ),
     };
     service = new UploadPartsService(
       videos as unknown as Repository<Video>,
@@ -97,7 +99,9 @@ describe('UploadPartsService', () => {
   });
 
   it('maps signing failures to STORAGE_UNAVAILABLE', async () => {
-    storage.presignUploadPart.mockRejectedValueOnce(new Error('signing failed'));
+    storage.presignUploadPart.mockRejectedValueOnce(
+      new Error('signing failed'),
+    );
     await expect(
       service.createPartUrls('video-id', 'owner-id', [1]),
     ).rejects.toBeInstanceOf(StorageUnavailableException);

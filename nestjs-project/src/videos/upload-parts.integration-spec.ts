@@ -55,7 +55,10 @@ describe('UploadPartsService (integration)', () => {
 
   it('uploads a signed part and exposes its ETag through MinIO CORS', async () => {
     const user = await users.save(
-      users.create({ email: `${randomUUID()}@example.com`, password: 'hashed' }),
+      users.create({
+        email: `${randomUUID()}@example.com`,
+        password: 'hashed',
+      }),
     );
     const channel = await channels.save(
       channels.create({
@@ -65,7 +68,10 @@ describe('UploadPartsService (integration)', () => {
       }),
     );
     const objectKey = `videos/${randomUUID()}/source`;
-    const uploadId = await storage.createMultipartUpload(objectKey, 'video/mp4');
+    const uploadId = await storage.createMultipartUpload(
+      objectKey,
+      'video/mp4',
+    );
     const video = await videos.save(
       videos.create({
         title: 'parts.mp4',
@@ -115,7 +121,11 @@ describe('UploadPartsService (integration)', () => {
       expect(['*', ORIGIN]).toContain(
         response.headers['access-control-allow-origin'],
       );
-      expect(response.headers['access-control-expose-headers']?.toString().toLowerCase()).toContain('etag');
+      expect(
+        response.headers['access-control-expose-headers']
+          ?.toString()
+          .toLowerCase(),
+      ).toContain('etag');
     } finally {
       await storage.abortMultipartUpload(objectKey, uploadId);
     }

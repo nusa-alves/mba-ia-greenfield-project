@@ -3,6 +3,10 @@
 **Status:** in_progress
 **SIs:** 5/11 completed
 
+## General Observations
+
+- Before Phase 03, the lint scan already had 184 diagnostics in files not changed during this phase: `@typescript-eslint/no-unsafe-member-access` (73), `@typescript-eslint/no-unsafe-assignment` (40), `@typescript-eslint/no-unsafe-argument` (40 warnings), `@typescript-eslint/unbound-method` (19), `@typescript-eslint/no-unsafe-return` (5), `@typescript-eslint/require-await` (4), `@typescript-eslint/no-unused-vars` (2), and `@typescript-eslint/no-unsafe-function-type` (1). The `lint` script in `nestjs-project/package.json` uses `--fix`.
+
 ### SI-03.1 — Provisionar infraestrutura Docker para vídeos
 - **Status:** completed
 - **Tests:** 3 passing (`compose-services.integration-spec.ts`)

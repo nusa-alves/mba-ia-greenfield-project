@@ -10,6 +10,10 @@ import { StorageModule } from './storage.module';
 import { StorageService } from './storage.service';
 import { VideoQueueModule } from './video-queue.module';
 
+interface VideoProcessingJobData {
+  videoId: string;
+}
+
 describe('Video storage and queue adapters (integration)', () => {
   let module: TestingModule;
   let storageService: StorageService;
@@ -81,9 +85,12 @@ describe('Video storage and queue adapters (integration)', () => {
     };
     const jobId = `integration-${randomUUID()}`;
     const queueEvents = new QueueEvents(VIDEO_PROCESSING_QUEUE, { connection });
-    const worker = new Worker(
+    const worker = new Worker<
+      VideoProcessingJobData,
+      { videoId: string; processed: boolean }
+    >(
       VIDEO_PROCESSING_QUEUE,
-      async (job) => ({ videoId: job.data.videoId, processed: true }),
+      (job) => Promise.resolve({ videoId: job.data.videoId, processed: true }),
       { connection },
     );
 
