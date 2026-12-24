@@ -54,6 +54,18 @@ export class InvalidPartNumbersException extends DomainException {
   }
 }
 
+export class InvalidMultipartPartsException extends DomainException {
+  constructor() {
+    super('INVALID_MULTIPART_PARTS', 422, 'Invalid multipart parts or ETags');
+  }
+}
+
+export class QueueUnavailableException extends DomainException {
+  constructor() {
+    super('QUEUE_UNAVAILABLE', 503, 'Video processing queue is unavailable');
+  }
+}
+
 export class UploadCanceledException extends DomainException {
   constructor() {
     super('UPLOAD_CANCELED', 409, 'Upload was canceled and cannot be resumed');

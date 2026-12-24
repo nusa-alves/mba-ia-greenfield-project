@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 6/11 completed
+**SIs:** 7/11 completed
 
 ## General Observations
 
@@ -60,9 +60,11 @@
   - After the pagination fix, the isolated lifecycle integration rerun passed on `streamtube_test` (1/1). `tsc --noEmit` passed. Lint with `--no-fix` exited 1 with the same 184 existing diagnostics (144 errors and 40 warnings) and none in the SI-03.6 files.
 
 ### SI-03.7 — Concluir upload e enfileirar processamento
-- **Status:** pending
-- **Tests:** pending
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 18 passing (9 unit, 1 integration, 8 E2E)
+- **Observations:**
+  - Concurrent completions produced one job in Redis. Queue failure preserves the verified completion for reconciliation in SI-03.11.
+  - TypeScript and ESLint with --no-fix passed for the requested scope. Regenerated openapi.json.
 
 ### SI-03.8 — Processar vídeos no worker dedicado
 - **Status:** pending

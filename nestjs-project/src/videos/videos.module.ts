@@ -4,6 +4,9 @@ import { ConfigModule } from '@nestjs/config';
 import videoUploadConfig from './video-upload.config';
 import { ChannelsModule } from '../channels/channels.module';
 import { StorageModule } from './storage.module';
+import { VideoQueueModule } from './video-queue.module';
+import { CompleteUploadController } from './complete-upload.controller';
+import { CompleteUploadService } from './complete-upload.service';
 import { VideosController } from './videos.controller';
 import { VideosService } from './videos.service';
 import { Video } from './video.entity';
@@ -18,13 +21,20 @@ import { UploadLifecycleService } from './upload-lifecycle.service';
     ConfigModule.forFeature(videoUploadConfig),
     ChannelsModule,
     StorageModule,
+    VideoQueueModule,
   ],
   controllers: [
     VideosController,
     UploadPartsController,
     UploadLifecycleController,
+    CompleteUploadController,
   ],
-  providers: [VideosService, UploadPartsService, UploadLifecycleService],
+  providers: [
+    VideosService,
+    UploadPartsService,
+    UploadLifecycleService,
+    CompleteUploadService,
+  ],
   exports: [VideosService, UploadPartsService],
 })
 export class VideosModule {}
