@@ -10,11 +10,11 @@ import { CreateVideos1797338613500 } from './migrations/1797338613500-CreateVide
 import { createTestDataSource } from '../test/create-test-data-source';
 
 const MANAGED_TABLES = [
-  'users',
-  'channels',
+  'videos',
   'refresh_tokens',
   'verification_tokens',
-  'videos',
+  'channels',
+  'users',
 ];
 
 describe('Database migrations (integration)', () => {
@@ -35,18 +35,12 @@ describe('Database migrations (integration)', () => {
 
     await dataSource.initialize();
 
-    // videos references channels, so it is dropped first (with its enum type).
-    await dataSource.query(`DROP TABLE IF EXISTS "videos" CASCADE`);
-    await dataSource.query(`DROP TYPE IF EXISTS "public"."videos_status_enum"`);
-
-    await Promise.all([
-      ...MANAGED_TABLES.map((table) =>
-        dataSource.query(`DROP TABLE IF EXISTS "${table}" CASCADE`),
-      ),
-      dataSource.query(`DROP TABLE IF EXISTS "migrations" CASCADE`),
-    ]);
+    for (const table of [...MANAGED_TABLES, 'migrations']) {
+      await dataSource.query(`DROP TABLE IF EXISTS "${table}" CASCADE`);
+    }
 
     // Enum types outlive their tables, so drop them before re-running.
+    await dataSource.query(`DROP TYPE IF EXISTS "public"."videos_status_enum"`);
     await dataSource.query(
       `DROP TYPE IF EXISTS "public"."verification_tokens_type_enum"`,
     );

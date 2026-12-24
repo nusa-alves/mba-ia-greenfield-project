@@ -84,6 +84,7 @@
       "ts"
     ],
     "rootDir": "src",
+    "maxWorkers": 1,
     "testTimeout": 120000,
     "testRegex": ".*\\.(spec|integration-spec)\\.ts$",
     "transform": {
@@ -95,7 +96,7 @@
     "coverageDirectory": "../coverage",
     "testEnvironment": "node",
     "setupFiles": [
-      "dotenv/config"
+      "<rootDir>/test/setup-env.ts"
     ]
   }
 }

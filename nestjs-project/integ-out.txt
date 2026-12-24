@@ -1,0 +1,165 @@
+﻿
+> nestjs-project@0.0.1 test:integration
+> jest --runInBand --testRegex="\.integration-spec\.ts$"
+
+docker : (node:6875) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be 
+removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+No linha:1 caractere:1
++ docker compose exec -T nestjs-api npm run test:integration 2>&1 | Out ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ((node:6875) Dep...hanism instead.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:6875) Warning: `--localstorage-file` was provided without a valid path
+PASS src/auth/auth.service.integration-spec.ts (144.398 s)
+(node:6875) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in 
+pg@9.0. Use async/await or an external async flow control mechanism instead.
+PASS src/users/entities/user.entity.integration-spec.ts (13.241 s)
+PASS src/openapi-export.integration-spec.ts (78.749 s)
+(node:6875) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in 
+pg@9.0. Use async/await or an external async flow control mechanism instead.
+PASS src/users/users.service.integration-spec.ts (32.55 s)
+PASS src/videos/video-infrastructure.integration-spec.ts (45.568 s)
+(node:6875) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in 
+pg@9.0. Use async/await or an external async flow control mechanism instead.
+PASS src/videos/videos.service.integration-spec.ts (35.245 s)
+PASS src/mail/mail.service.integration-spec.ts (26.527 s)
+(node:6875) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in 
+pg@9.0. Use async/await or an external async flow control mechanism instead.
+PASS src/videos/upload-parts.integration-spec.ts (21.446 s)
+(node:6875) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in 
+pg@9.0. Use async/await or an external async flow control mechanism instead.
+FAIL src/channels/channels.service.integration-spec.ts (16.479 s)
+  ÔùÅ ChannelsService (integration) ÔÇ║ createChannel ÔÇ║ persists a channel derived from email
+
+    QueryFailedError: update or delete on table "channels" violates foreign key constraint "FK_023a8e4f3f1a34ff3d8ca04a4cc" on table 
+"videos"
+
+      at PostgresQueryRunner.query (driver/postgres/PostgresQueryRunner.ts:325:19)
+      at DataSource.query (data-source/DataSource.ts:541:20)
+      at cleanAllTables (test/create-test-data-source.ts:29:3)
+      at Object.<anonymous> (channels/channels.service.integration-spec.ts:34:5)
+
+  ÔùÅ ChannelsService (integration) ÔÇ║ createChannel ÔÇ║ derives nickname from email prefix
+
+    QueryFailedError: update or delete on table "channels" violates foreign key constraint "FK_023a8e4f3f1a34ff3d8ca04a4cc" on table 
+"videos"
+
+      at PostgresQueryRunner.query (driver/postgres/PostgresQueryRunner.ts:325:19)
+      at DataSource.query (data-source/DataSource.ts:541:20)
+      at cleanAllTables (test/create-test-data-source.ts:29:3)
+      at Object.<anonymous> (channels/channels.service.integration-spec.ts:34:5)
+
+  ÔùÅ ChannelsService (integration) ÔÇ║ createChannel ÔÇ║ resolves nickname collision by appending a suffix
+
+    QueryFailedError: update or delete on table "channels" violates foreign key constraint "FK_023a8e4f3f1a34ff3d8ca04a4cc" on table 
+"videos"
+
+      at PostgresQueryRunner.query (driver/postgres/PostgresQueryRunner.ts:325:19)
+      at DataSource.query (data-source/DataSource.ts:541:20)
+      at cleanAllTables (test/create-test-data-source.ts:29:3)
+      at Object.<anonymous> (channels/channels.service.integration-spec.ts:34:5)
+
+(node:6875) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in 
+pg@9.0. Use async/await or an external async flow control mechanism instead.
+FAIL src/auth/entities/verification-token.entity.integration-spec.ts (10.239 s)
+  ÔùÅ VerificationToken entity (integration) ÔÇ║ should persist a verification token of type email_confirmation
+
+    QueryFailedError: update or delete on table "channels" violates foreign key constraint "FK_023a8e4f3f1a34ff3d8ca04a4cc" on table 
+"videos"
+
+      at PostgresQueryRunner.query (driver/postgres/PostgresQueryRunner.ts:325:19)
+      at DataSource.query (data-source/DataSource.ts:541:20)
+      at cleanAllTables (test/create-test-data-source.ts:29:3)
+      at Object.<anonymous> (auth/entities/verification-token.entity.integration-spec.ts:34:5)
+
+  ÔùÅ VerificationToken entity (integration) ÔÇ║ should persist a verification token of type password_reset
+
+    QueryFailedError: update or delete on table "channels" violates foreign key constraint "FK_023a8e4f3f1a34ff3d8ca04a4cc" on table 
+"videos"
+
+      at PostgresQueryRunner.query (driver/postgres/PostgresQueryRunner.ts:325:19)
+      at DataSource.query (data-source/DataSource.ts:541:20)
+      at cleanAllTables (test/create-test-data-source.ts:29:3)
+      at Object.<anonymous> (auth/entities/verification-token.entity.integration-spec.ts:34:5)
+
+  ÔùÅ VerificationToken entity (integration) ÔÇ║ should reject an invalid enum value for type
+
+    QueryFailedError: update or delete on table "channels" violates foreign key constraint "FK_023a8e4f3f1a34ff3d8ca04a4cc" on table 
+"videos"
+
+      at PostgresQueryRunner.query (driver/postgres/PostgresQueryRunner.ts:325:19)
+      at DataSource.query (data-source/DataSource.ts:541:20)
+      at cleanAllTables (test/create-test-data-source.ts:29:3)
+      at Object.<anonymous> (auth/entities/verification-token.entity.integration-spec.ts:34:5)
+
+  ÔùÅ VerificationToken entity (integration) ÔÇ║ should allow used_at to be null
+
+    QueryFailedError: update or delete on table "channels" violates foreign key constraint "FK_023a8e4f3f1a34ff3d8ca04a4cc" on table 
+"videos"
+
+      at PostgresQueryRunner.query (driver/postgres/PostgresQueryRunner.ts:325:19)
+      at DataSource.query (data-source/DataSource.ts:541:20)
+      at cleanAllTables (test/create-test-data-source.ts:29:3)
+      at Object.<anonymous> (auth/entities/verification-token.entity.integration-spec.ts:34:5)
+
+  ÔùÅ VerificationToken entity (integration) ÔÇ║ should persist a non-null used_at
+
+    QueryFailedError: update or delete on table "channels" violates foreign key constraint "FK_023a8e4f3f1a34ff3d8ca04a4cc" on table 
+"videos"
+
+      at PostgresQueryRunner.query (driver/postgres/PostgresQueryRunner.ts:325:19)
+      at DataSource.query (data-source/DataSource.ts:541:20)
+      at cleanAllTables (test/create-test-data-source.ts:29:3)
+      at Object.<anonymous> (auth/entities/verification-token.entity.integration-spec.ts:34:5)
+
+  ÔùÅ VerificationToken entity (integration) ÔÇ║ should require expires_at
+
+    QueryFailedError: update or delete on table "channels" violates foreign key constraint "FK_023a8e4f3f1a34ff3d8ca04a4cc" on table 
+"videos"
+
+      at PostgresQueryRunner.query (driver/postgres/PostgresQueryRunner.ts:325:19)
+      at DataSource.query (data-source/DataSource.ts:541:20)
+      at cleanAllTables (test/create-test-data-source.ts:29:3)
+      at Object.<anonymous> (auth/entities/verification-token.entity.integration-spec.ts:34:5)
+
+  ÔùÅ VerificationToken entity (integration) ÔÇ║ should find a token by token_hash using the index
+
+    QueryFailedError: update or delete on table "channels" violates foreign key constraint "FK_023a8e4f3f1a34ff3d8ca04a4cc" on table 
+"videos"
+
+      at PostgresQueryRunner.query (driver/postgres/PostgresQueryRunner.ts:325:19)
+      at DataSource.query (data-source/DataSource.ts:541:20)
+      at cleanAllTables (test/create-test-data-source.ts:29:3)
+      at Object.<anonymous> (auth/entities/verification-token.entity.integration-spec.ts:34:5)
+
+  ÔùÅ VerificationToken entity (integration) ÔÇ║ should load the related user via ManyToOne relation
+
+    QueryFailedError: update or delete on table "channels" violates foreign key constraint "FK_023a8e4f3f1a34ff3d8ca04a4cc" on table 
+"videos"
+
+      at PostgresQueryRunner.query (driver/postgres/PostgresQueryRunner.ts:325:19)
+      at DataSource.query (data-source/DataSource.ts:541:20)
+      at cleanAllTables (test/create-test-data-source.ts:29:3)
+      at Object.<anonymous> (auth/entities/verification-token.entity.integration-spec.ts:34:5)
+
+(node:6875) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in 
+pg@9.0. Use async/await or an external async flow control mechanism instead.
+PASS src/videos/video.entity.integration-spec.ts (9.284 s)
+PASS src/database/migrations.integration-spec.ts (9.229 s)
+(node:6875) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in 
+pg@9.0. Use async/await or an external async flow control mechanism instead.
+PASS src/auth/entities/refresh-token.entity.integration-spec.ts (11.93 s)
+(node:6875) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in 
+pg@9.0. Use async/await or an external async flow control mechanism instead.
+PASS src/channels/entities/channel.entity.integration-spec.ts (19.1 s)
+PASS src/database/migrations/create-videos.integration-spec.ts (16.457 s)
+PASS src/config/env.validation.integration-spec.ts (5.049 s)
+PASS src/videos/compose-services.integration-spec.ts
+
+Test Suites: 2 failed, 15 passed, 17 total
+Tests:       11 failed, 83 passed, 94 total
+Snapshots:   0 total
+Time:        512.875 s
+Ran all test suites.

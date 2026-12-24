@@ -6,7 +6,10 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { Channel } from '../channels/entities/channel.entity';
 import { User } from '../users/entities/user.entity';
-import { createTestDataSource } from '../test/create-test-data-source';
+import {
+  cleanAllTables,
+  createTestDataSource,
+} from '../test/create-test-data-source';
 import { StorageModule } from './storage.module';
 import { StorageService } from './storage.service';
 import { UploadPartsService } from './upload-parts.service';
@@ -48,9 +51,7 @@ describe('UploadPartsService (integration)', () => {
   });
 
   beforeEach(async () => {
-    await dataSource.query('DELETE FROM "videos"');
-    await dataSource.query('DELETE FROM "channels"');
-    await dataSource.query('DELETE FROM "users"');
+    await cleanAllTables(dataSource);
   });
 
   it('uploads a signed part and exposes its ETag through MinIO CORS', async () => {

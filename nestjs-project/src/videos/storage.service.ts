@@ -7,6 +7,7 @@ import {
   HeadBucketCommand,
   HeadObjectCommand,
   ListPartsCommand,
+  type Part,
   PutObjectCommand,
   PutObjectCommandInput,
   S3Client,
@@ -111,14 +112,27 @@ export class StorageService implements OnModuleInit, OnModuleDestroy {
     return result.UploadId;
   }
 
-  async listParts(key: string, uploadId: string) {
-    return this.internalClient.send(
-      new ListPartsCommand({
-        Bucket: this.config.bucket,
-        Key: key,
-        UploadId: uploadId,
-      }),
-    );
+  async listParts(key: string, uploadId: string): Promise<{ Parts: Part[] }> {
+    const parts: Part[] = [];
+    let marker: string | undefined;
+    do {
+      const page = await this.internalClient.send(
+        new ListPartsCommand({
+          Bucket: this.config.bucket,
+          Key: key,
+          UploadId: uploadId,
+          PartNumberMarker: marker,
+        }),
+      );
+      parts.push(...(page.Parts ?? []));
+      if (!page.IsTruncated) break;
+      const next = page.NextPartNumberMarker;
+      if (!next || Number(next) <= Number(marker ?? 0)) {
+        throw new Error('Storage did not advance the multipart parts marker');
+      }
+      marker = next;
+    } while (marker);
+    return { Parts: parts };
   }
 
   async abortMultipartUpload(key: string, uploadId: string): Promise<void> {

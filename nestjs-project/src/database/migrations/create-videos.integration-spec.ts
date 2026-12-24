@@ -6,15 +6,17 @@ describe('CreateVideos migration (integration)', () => {
   let dataSource: DataSource;
   let queryRunner: QueryRunner;
   let migration: CreateVideos1797338613500;
-  let createdChannelsTable = false;
-  let migrationApplied = false;
 
   beforeAll(async () => {
     dataSource = createTestDataSource([], { synchronize: false });
     await dataSource.initialize();
-    queryRunner = dataSource.createQueryRunner();
-    migration = new CreateVideos1797338613500();
+  });
 
+  beforeEach(async () => {
+    migration = new CreateVideos1797338613500();
+    queryRunner = dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
     await queryRunner.query('CREATE EXTENSION IF NOT EXISTS "uuid-ossp"');
     const channels = (await queryRunner.query(
       `SELECT to_regclass('public.channels') AS table_name`,
@@ -23,7 +25,6 @@ describe('CreateVideos migration (integration)', () => {
       await queryRunner.query(
         'CREATE TABLE "channels" ("id" uuid PRIMARY KEY DEFAULT uuid_generate_v4())',
       );
-      createdChannelsTable = true;
     }
     await queryRunner.query('DROP TABLE IF EXISTS "videos" CASCADE');
     await queryRunner.query(
@@ -31,16 +32,22 @@ describe('CreateVideos migration (integration)', () => {
     );
   });
 
+  afterEach(async () => {
+    try {
+      if (queryRunner.isTransactionActive) {
+        await queryRunner.rollbackTransaction();
+      }
+    } finally {
+      await queryRunner.release();
+    }
+  });
+
   afterAll(async () => {
-    if (migrationApplied) await migration.down(queryRunner);
-    if (createdChannelsTable) await queryRunner.query('DROP TABLE "channels"');
-    await queryRunner.release();
     await dataSource.destroy();
   });
 
   it('creates videos with its required columns, FK, and lookup indexes', async () => {
     await migration.up(queryRunner);
-    migrationApplied = true;
 
     const columns = (await queryRunner.query(
       `SELECT column_name, is_nullable
@@ -75,8 +82,8 @@ describe('CreateVideos migration (integration)', () => {
   });
 
   it('reverts videos and its status enum cleanly', async () => {
+    await migration.up(queryRunner);
     await migration.down(queryRunner);
-    migrationApplied = false;
 
     const table = (await queryRunner.query(
       `SELECT to_regclass('public.videos') AS table_name`,

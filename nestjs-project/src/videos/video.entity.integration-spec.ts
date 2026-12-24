@@ -30,7 +30,6 @@ describe('Video entity (integration)', () => {
   });
 
   beforeEach(async () => {
-    await videoRepository.clear();
     await cleanAllTables(dataSource);
   });
 

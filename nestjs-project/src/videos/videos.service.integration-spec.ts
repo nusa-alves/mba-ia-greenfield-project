@@ -6,7 +6,10 @@ import { DataSource, Repository } from 'typeorm';
 import { ChannelsService } from '../channels/channels.service';
 import { Channel } from '../channels/entities/channel.entity';
 import { User } from '../users/entities/user.entity';
-import { createTestDataSource } from '../test/create-test-data-source';
+import {
+  cleanAllTables,
+  createTestDataSource,
+} from '../test/create-test-data-source';
 import { StorageService } from './storage.service';
 import { Video } from './video.entity';
 import { VideosService } from './videos.service';
@@ -47,9 +50,7 @@ describe('VideosService (integration)', () => {
   });
 
   beforeEach(async () => {
-    await dataSource.query('DELETE FROM "videos"');
-    await dataSource.query('DELETE FROM "channels"');
-    await dataSource.query('DELETE FROM "users"');
+    await cleanAllTables(dataSource);
   });
 
   async function createChannel(): Promise<Channel> {

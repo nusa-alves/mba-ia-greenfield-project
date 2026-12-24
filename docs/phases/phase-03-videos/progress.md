@@ -1,11 +1,24 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 5/11 completed
+**SIs:** 6/11 completed
 
 ## General Observations
 
 - Before Phase 03, the lint scan already had 184 diagnostics in files not changed during this phase: `@typescript-eslint/no-unsafe-member-access` (73), `@typescript-eslint/no-unsafe-assignment` (40), `@typescript-eslint/no-unsafe-argument` (40 warnings), `@typescript-eslint/unbound-method` (19), `@typescript-eslint/no-unsafe-return` (5), `@typescript-eslint/require-await` (4), `@typescript-eslint/no-unused-vars` (2), and `@typescript-eslint/no-unsafe-function-type` (1). The `lint` script in `nestjs-project/package.json` uses `--fix`.
+
+- Before SI-03.6, 11 tests in channels.service and verification-token.entity failed because cleanAllTables() deleted channels while videos introduced in SI-03.2 still referenced them. The helper now checks for videos and token tables in PostgreSQL and deletes their rows before channels and users. Three video suites now rely on the shared cleanup, exercising the FK with persisted videos.
+  - On isolated streamtube_test_fk03, both affected suites passed (11/11), followed by all integration suites (94/94 across 17 suites) and the combined Jest run (169/169 across 33 suites). TypeScript passed. Lint with --no-fix reported 146 errors and 40 warnings, with no diagnostics on changed lines.
+  - Separate follow-up for test isolation — the CreateVideos rollback test left videos absent, causing 10 direct cleanup failures in the first E2E run (52/62 passed). Rerunning migrations.integration-spec.ts alone hit a deadlock during parallel table drops (0/2 passed). After applying all three migrations to a fresh streamtube_test_fk03_e2e database, all 62 E2E tests passed across 5 suites.
+
+- Test database isolation before SI-03.6 — provisioned `streamtube_test` twice on the existing PostgreSQL instance. The second run was a no-op. Jest validates both database names and the Docker endpoint before loading application defaults. Each invocation uses one worker. Run test commands one at a time (see `nestjs-project/README.md`).
+  - Without terminal overrides, the helper and AppModule both returned `streamtube_test` from `SELECT current_database()`. Explicit development and mismatched targets exited with code 1 before connecting. Development database and table identifiers and insert/update/delete counters were unchanged.
+  - Isolation checks passed (8/8), followed by E2E on an empty database (63/63 in 5 suites), integration (95/95 in 18 suites) and main Jest (177/177 in 35 suites). TypeScript passed. Lint with --no-fix retained 146 errors and 40 warnings.
+  - The main run left three migrations recorded with `videos` absent. E2E setup rebuilt only the verified test schema and reapplied all three migrations. The AppModule rerun passed (2/2) with `videos` restored. No deadlock occurred. The pg concurrency warning persisted. Migration test fixes remain separate.
+
+- Migration test cleanup before SI-03.6 — dropped tables sequentially in dependency order and isolated each CreateVideos test in its own transaction with rollback. Restored both missing final newlines.
+  - On `streamtube_test`, main Jest passed (177/177 across 35 suites, including both migration suites). Before E2E setup, `videos`, `videos_status_enum` and all three migration records were still present. E2E passed (63/63 across 5 suites) and `tsc --noEmit` exited 0.
+  - Lint with `--no-fix` exited 1 with the original 184 diagnostics (144 errors, 40 warnings). Both Prettier diagnostics were resolved.
 
 ### SI-03.1 — Provisionar infraestrutura Docker para vídeos
 - **Status:** completed
@@ -39,9 +52,12 @@
 - **Observations:** none
 
 ### SI-03.6 — Listar partes e cancelar upload multipart
-- **Status:** pending
-- **Tests:** pending
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 13 passing (8 unit, 1 integration, 4 E2E)
+- **Observations:**
+  - On `streamtube_test`, main Jest reported 185/186 passing (36/37 suites). The lifecycle integration exceeded 120 seconds. Jest stayed open after reporting results and was terminated.
+  - Updated MinIO listing to follow `IsTruncated` and reject non-advancing markers. After the change, all 67 E2E tests passed across 6 suites, including all four lifecycle scenarios.
+  - After the pagination fix, the isolated lifecycle integration rerun passed on `streamtube_test` (1/1). `tsc --noEmit` passed. Lint with `--no-fix` exited 1 with the same 184 existing diagnostics (144 errors and 40 warnings) and none in the SI-03.6 files.
 
 ### SI-03.7 — Concluir upload e enfileirar processamento
 - **Status:** pending

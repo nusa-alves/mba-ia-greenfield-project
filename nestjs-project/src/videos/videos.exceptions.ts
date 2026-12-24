@@ -53,3 +53,15 @@ export class InvalidPartNumbersException extends DomainException {
     super('VALIDATION_ERROR', 400, 'Part numbers are outside the upload range');
   }
 }
+
+export class UploadCanceledException extends DomainException {
+  constructor() {
+    super('UPLOAD_CANCELED', 409, 'Upload was canceled and cannot be resumed');
+  }
+}
+
+export class UploadExpiredException extends DomainException {
+  constructor() {
+    super('UPLOAD_EXPIRED', 409, 'Draft has expired and cannot be resumed');
+  }
+}
