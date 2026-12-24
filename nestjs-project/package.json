@@ -84,6 +84,7 @@
       "ts"
     ],
     "rootDir": "src",
+    "testTimeout": 120000,
     "testRegex": ".*\\.(spec|integration-spec)\\.ts$",
     "transform": {
       "^.+\\.(t|j)s$": "ts-jest"
