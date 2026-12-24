@@ -7,6 +7,8 @@ import { StorageModule } from './storage.module';
 import { VideoQueueModule } from './video-queue.module';
 import { CompleteUploadController } from './complete-upload.controller';
 import { CompleteUploadService } from './complete-upload.service';
+import { GetVideoController } from './get-video.controller';
+import { GetVideoService } from './get-video.service';
 import { VideosController } from './videos.controller';
 import { VideosService } from './videos.service';
 import { Video } from './video.entity';
@@ -28,12 +30,14 @@ import { UploadLifecycleService } from './upload-lifecycle.service';
     UploadPartsController,
     UploadLifecycleController,
     CompleteUploadController,
+    GetVideoController,
   ],
   providers: [
     VideosService,
     UploadPartsService,
     UploadLifecycleService,
     CompleteUploadService,
+    GetVideoService,
   ],
   exports: [VideosService, UploadPartsService],
 })

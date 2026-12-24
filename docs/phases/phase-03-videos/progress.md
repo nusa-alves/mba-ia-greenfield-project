@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 8/11 completed
+**SIs:** 9/11 completed
 
 ## General Observations
 
@@ -74,9 +74,11 @@
   - Compose also recreated db on the first worker build and reused the existing PostgreSQL volume. The development database streamtube lacks the videos table. Apply the SI-03.2 migration before processing development uploads.
 
 ### SI-03.9 — Consultar vídeo e estado do processamento
-- **Status:** pending
-- **Tests:** pending
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 14 passing (6 integration, 8 E2E)
+- **Observations:**
+  - Verified all four states, owner access and a signed MinIO thumbnail read with a 300-second expiry. Regenerated openapi.json. TypeScript and targeted ESLint passed.
+  - Jest reported the existing localstorage-file warning. Integration also reported the pg concurrent query deprecation warning.
 
 ### SI-03.10 — Emitir links de streaming e download
 - **Status:** pending

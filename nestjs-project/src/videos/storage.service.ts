@@ -195,6 +195,14 @@ export class StorageService implements OnModuleInit, OnModuleDestroy {
     );
   }
 
+  async presignGetObject(key: string, expiresIn: number): Promise<string> {
+    return getSignedUrl(
+      this.publicClient,
+      new GetObjectCommand({ Bucket: this.config.bucket, Key: key }),
+      { expiresIn },
+    );
+  }
+
   async getObject(key: string) {
     return this.internalClient.send(
       new GetObjectCommand({ Bucket: this.config.bucket, Key: key }),
