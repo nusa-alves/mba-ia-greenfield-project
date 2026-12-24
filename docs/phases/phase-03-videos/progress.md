@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 9/11 completed
+**SIs:** 10/11 completed
 
 ## General Observations
 
@@ -81,9 +81,11 @@
   - Jest reported the existing localstorage-file warning. Integration also reported the pg concurrent query deprecation warning.
 
 ### SI-03.10 — Emitir links de streaming e download
-- **Status:** pending
-- **Tests:** pending
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 8 passing (1 integration, 7 E2E)
+- **Observations:**
+  - MinIO returned 206 for a signed range request and served the full object with a sanitized attachment filename. Both links expire after 300 seconds.
+  - Regenerated openapi.json. TypeScript and targeted ESLint passed. Jest reported the existing localstorage-file and pg concurrency warnings.
 
 ### SI-03.11 — Reconciliar uploads, fila e rascunhos expirados
 - **Status:** pending

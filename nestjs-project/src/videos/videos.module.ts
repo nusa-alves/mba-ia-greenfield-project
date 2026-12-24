@@ -9,6 +9,8 @@ import { CompleteUploadController } from './complete-upload.controller';
 import { CompleteUploadService } from './complete-upload.service';
 import { GetVideoController } from './get-video.controller';
 import { GetVideoService } from './get-video.service';
+import { VideoDeliveryController } from './video-delivery.controller';
+import { VideoDeliveryService } from './video-delivery.service';
 import { VideosController } from './videos.controller';
 import { VideosService } from './videos.service';
 import { Video } from './video.entity';
@@ -31,6 +33,7 @@ import { UploadLifecycleService } from './upload-lifecycle.service';
     UploadLifecycleController,
     CompleteUploadController,
     GetVideoController,
+    VideoDeliveryController,
   ],
   providers: [
     VideosService,
@@ -38,6 +41,7 @@ import { UploadLifecycleService } from './upload-lifecycle.service';
     UploadLifecycleService,
     CompleteUploadService,
     GetVideoService,
+    VideoDeliveryService,
   ],
   exports: [VideosService, UploadPartsService],
 })
