@@ -63,13 +63,14 @@ services:
       context: .
       dockerfile: Dockerfile.video-worker
     init: true
-    command: ["node", "docker/video-worker-healthcheck.mjs"]
+    volumes:
+      - ./node_modules:/home/node/app/node_modules:ro
     environment:
       DB_HOST: db
       DB_PORT: 5432
       DB_USERNAME: ${DB_USERNAME:-streamtube}
       DB_PASSWORD: ${DB_PASSWORD:-streamtube}
-      DB_DATABASE: ${DB_DATABASE:-streamtube}
+      DB_NAME: ${DB_NAME:-streamtube}
       MINIO_ENDPOINT_INTERNAL: http://minio:9000
       MINIO_ENDPOINT_PUBLIC: ${MINIO_ENDPOINT_PUBLIC:-http://localhost:9000}
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-streamtube-dev}
@@ -89,7 +90,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
-      start_period: 10s
+      start_period: 150s
 
   db:
     image: postgres:17

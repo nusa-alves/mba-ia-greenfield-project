@@ -8,8 +8,9 @@ RUN apt-get update \
 
 WORKDIR /home/node/app
 
-COPY docker/video-worker-healthcheck.mjs ./docker/video-worker-healthcheck.mjs
+COPY package.json tsconfig.json ./
+COPY src ./src
 
 USER node
 
-CMD ["node", "docker/video-worker-healthcheck.mjs"]
+CMD ["npm", "run", "start:video-worker"]

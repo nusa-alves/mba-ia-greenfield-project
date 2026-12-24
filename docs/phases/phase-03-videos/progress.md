@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 7/11 completed
+**SIs:** 8/11 completed
 
 ## General Observations
 
@@ -67,9 +67,11 @@
   - TypeScript and ESLint with --no-fix passed for the requested scope. Regenerated openapi.json.
 
 ### SI-03.8 — Processar vídeos no worker dedicado
-- **Status:** pending
-- **Tests:** pending
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 9 passing (7 unit, 2 integration)
+- **Observations:**
+  - The worker passed its Compose healthcheck. Integration used streamtube_test, an isolated Redis prefix and a locally generated FFmpeg fixture. TypeScript and ESLint with --no-fix passed.
+  - Compose also recreated db on the first worker build and reused the existing PostgreSQL volume. The development database streamtube lacks the videos table. Apply the SI-03.2 migration before processing development uploads.
 
 ### SI-03.9 — Consultar vídeo e estado do processamento
 - **Status:** pending
