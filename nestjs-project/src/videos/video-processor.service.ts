@@ -1,4 +1,5 @@
 import { Processor, WorkerHost } from '@nestjs/bullmq';
+import { Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type Job, UnrecoverableError } from 'bullmq';
 import { Repository } from 'typeorm';
@@ -6,6 +7,10 @@ import { VIDEO_PROCESSING_QUEUE } from './storage.constants';
 import { StorageService } from './storage.service';
 import { Video, VideoStatus } from './video.entity';
 import { InvalidVideoError, VideoMediaService } from './video-media.service';
+import {
+  RECONCILE_JOB,
+  VideoReconciliationService,
+} from './video-reconciliation.service';
 
 interface VideoProcessData {
   videoId: string;
@@ -19,6 +24,7 @@ export class VideoProcessorService extends WorkerHost {
     @InjectRepository(Video) private readonly videos: Repository<Video>,
     private readonly storage: StorageService,
     private readonly media: VideoMediaService,
+    @Optional() private readonly reconciliation?: VideoReconciliationService,
   ) {
     super();
   }
@@ -26,6 +32,9 @@ export class VideoProcessorService extends WorkerHost {
   async process(
     job: Pick<Job<VideoProcessData>, 'name' | 'data' | 'opts' | 'attemptsMade'>,
   ): Promise<void> {
+    if (job.name === RECONCILE_JOB && this.reconciliation) {
+      return this.reconciliation.run();
+    }
     const { videoId, objectKey, thumbnailPrefix } = job.data;
     if (
       job.name !== 'video.process' ||

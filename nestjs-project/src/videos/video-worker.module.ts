@@ -9,6 +9,7 @@ import { Video } from './video.entity';
 import { VideoMediaService } from './video-media.service';
 import { VideoProcessorService } from './video-processor.service';
 import { VideoQueueModule } from './video-queue.module';
+import { VideoReconciliationService } from './video-reconciliation.service';
 
 @Module({
   imports: [
@@ -29,6 +30,10 @@ import { VideoQueueModule } from './video-queue.module';
     StorageModule,
     VideoQueueModule,
   ],
-  providers: [VideoMediaService, VideoProcessorService],
+  providers: [
+    VideoMediaService,
+    VideoProcessorService,
+    VideoReconciliationService,
+  ],
 })
 export class VideoWorkerModule {}

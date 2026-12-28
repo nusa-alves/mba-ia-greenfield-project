@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
-**Status:** in_progress
-**SIs:** 10/11 completed
+**Status:** completed
+**SIs:** 11/11 completed
 
 ## General Observations
 
@@ -88,6 +88,7 @@
   - Regenerated openapi.json. TypeScript and targeted ESLint passed. Jest reported the existing localstorage-file and pg concurrency warnings.
 
 ### SI-03.11 — Reconciliar uploads, fila e rascunhos expirados
-- **Status:** pending
-- **Tests:** pending
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 5 passing (integration)
+- **Observations:**
+  - The worker ran against PostgreSQL, MinIO and an isolated Redis queue prefix with injected retention thresholds. TypeScript and targeted ESLint passed.

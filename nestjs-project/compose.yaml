@@ -78,6 +78,9 @@ services:
       MINIO_BUCKET: ${MINIO_BUCKET:-streamtube-videos-dev}
       REDIS_HOST: redis
       REDIS_PORT: 6379
+      VIDEO_RECONCILE_INTERVAL_MS: ${VIDEO_RECONCILE_INTERVAL_MS:-900000}
+      VIDEO_MULTIPART_TTL_MS: ${VIDEO_MULTIPART_TTL_MS:-86400000}
+      VIDEO_DRAFT_TTL_MS: ${VIDEO_DRAFT_TTL_MS:-604800000}
     depends_on:
       db:
         condition: service_healthy
