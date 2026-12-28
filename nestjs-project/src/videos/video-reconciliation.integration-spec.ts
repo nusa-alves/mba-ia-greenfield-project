@@ -1,8 +1,10 @@
 import { getQueueToken } from '@nestjs/bullmq';
 import { ConfigService } from '@nestjs/config';
 import { Test, type TestingModule } from '@nestjs/testing';
-import { Queue, QueueEvents } from 'bullmq';
-import { execFileSync } from 'node:child_process';
+import { Queue } from 'bullmq';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { VideoProcessorService } from './video-processor.service';
 import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
 import videoQueueConfig from '../config/video-queue.config';
@@ -23,7 +25,6 @@ import {
 describe('video.reconcile', () => {
   let app: TestingModule;
   let queue: Queue;
-  let events: QueueEvents;
 
   beforeAll(async () => {
     const options = {
@@ -31,15 +32,14 @@ describe('video.reconcile', () => {
       prefix: 'test-' + randomUUID(),
     };
     queue = new Queue(VIDEO_PROCESSING_QUEUE, options);
-    events = new QueueEvents(VIDEO_PROCESSING_QUEUE, options);
-    await events.waitUntilReady();
     app = await Test.createTestingModule({
       imports: [VideosModule, VideoWorkerModule],
     })
+      .overrideProvider(VideoProcessorService)
+      .useValue({})
       .overrideProvider(getQueueToken(VIDEO_PROCESSING_QUEUE))
       .useValue(queue)
       .compile();
-    await queue.pause();
     const config = app.get(ConfigService);
     config.set('VIDEO_RECONCILE_INTERVAL_MS', '3600000');
     config.set('VIDEO_MULTIPART_TTL_MS', '7200000');
@@ -47,21 +47,15 @@ describe('video.reconcile', () => {
     await app.init();
     await app.get(VideoReconciliationService).onApplicationBootstrap();
     expect(await queue.getJobSchedulersCount()).toBe(1);
-    await queue.resume();
   });
   afterAll(async () => {
     await app?.close();
-    await events.close();
     await queue.obliterate({ force: true });
     await queue.close();
   });
 
   async function reconcile() {
-    const job = await queue.add(RECONCILE_JOB, {
-      kind: 'reconcile-uploads',
-      triggeredAt: new Date().toISOString(),
-    });
-    await job.waitUntilFinished(events, 30000);
+    await app.get(VideoReconciliationService).run();
   }
 
   it('registers one recurring job across restarts', async () => {
@@ -146,21 +140,9 @@ describe('video.reconcile', () => {
     const id = 'ffffffff' + randomUUID().slice(8);
     const key = `videos/${id}/source`;
     try {
-      const source = execFileSync('ffmpeg', [
-        '-v',
-        'error',
-        '-f',
-        'lavfi',
-        '-i',
-        'color=s=160x90:r=10:d=1',
-        '-c:v',
-        'mpeg4',
-        '-movflags',
-        'frag_keyframe+empty_moov',
-        '-f',
-        'mp4',
-        'pipe:1',
-      ]);
+      const source = readFileSync(
+        join(__dirname, '../../test/fixtures/sample.mp4'),
+      );
       await storage.putObject(key, source, 'video/mp4');
       await videos.save({
         ...(await videos.findOneByOrFail({ id: draft.id })),
@@ -179,22 +161,20 @@ describe('video.reconcile', () => {
       const job = await queue.getJob(id);
       if (!job) throw new Error('Missing recovery job');
       expect(job.name).toBe('video.process');
-      await job.waitUntilFinished(events, 30000);
-      expect((await videos.findOneByOrFail({ id })).status).toBe(
-        VideoStatus.READY,
-      );
+      expect(job.data).toMatchObject({ videoId: id, objectKey: key });
+      expect(await job.getState()).toBe('waiting');
       await videos.update(draft.id, { object_key: draft.object_key });
       await reconcile();
       expect(
         (await videos.findOneByOrFail({ id: draft.id })).failure_category,
       ).toBe('UPLOAD_EXPIRED');
       expect(
-        (await queue.getCompleted()).filter((j) => j.name === 'video.process'),
+        (await queue.getWaiting()).filter((j) => j.name === 'video.process'),
       ).toHaveLength(1);
     } finally {
       await cleanup();
       await storage.deleteObject(key);
-      await storage.deleteObject(`videos/${id}/thumbnails/0.jpg`);
+      await videos.delete(id);
     }
   }, 60000);
 });

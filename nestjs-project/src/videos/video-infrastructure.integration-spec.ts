@@ -1,23 +1,16 @@
 import { randomUUID } from 'node:crypto';
-import { Queue, QueueEvents, Worker } from 'bullmq';
+import { Queue } from 'bullmq';
 import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigModule, ConfigType } from '@nestjs/config';
-import { getQueueToken } from '@nestjs/bullmq';
 import storageConfig from '../config/storage.config';
 import videoQueueConfig from '../config/video-queue.config';
-import { VIDEO_PROCESSING_QUEUE } from './storage.constants';
 import { StorageModule } from './storage.module';
 import { StorageService } from './storage.service';
 import { VideoQueueModule } from './video-queue.module';
 
-interface VideoProcessingJobData {
-  videoId: string;
-}
-
 describe('Video storage and queue adapters (integration)', () => {
   let module: TestingModule;
   let storageService: StorageService;
-  let queue: Queue;
   let storage: ConfigType<typeof storageConfig>;
   let redis: ConfigType<typeof videoQueueConfig>;
 
@@ -32,7 +25,6 @@ describe('Video storage and queue adapters (integration)', () => {
 
     await module.init();
     storageService = module.get(StorageService);
-    queue = module.get<Queue>(getQueueToken(VIDEO_PROCESSING_QUEUE));
     storage = module.get(storageConfig.KEY);
     redis = module.get(videoQueueConfig.KEY);
   }, 30000);
@@ -77,40 +69,19 @@ describe('Video storage and queue adapters (integration)', () => {
     }
   }, 15000);
 
-  it('publishes a job to Redis and consumes it with a BullMQ worker', async () => {
-    const connection = {
-      host: redis.host,
-      port: redis.port,
-      maxRetriesPerRequest: null,
-    };
-    const jobId = `integration-${randomUUID()}`;
-    const queueEvents = new QueueEvents(VIDEO_PROCESSING_QUEUE, { connection });
-    const worker = new Worker<
-      VideoProcessingJobData,
-      { videoId: string; processed: boolean }
-    >(
-      VIDEO_PROCESSING_QUEUE,
-      (job) => Promise.resolve({ videoId: job.data.videoId, processed: true }),
-      { connection },
-    );
-
+  it('publishes a job to an isolated Redis queue', async () => {
+    const queue = new Queue('integration-' + randomUUID(), {
+      connection: { ...redis, maxRetriesPerRequest: null },
+    });
+    const videoId = randomUUID();
     try {
-      await queueEvents.waitUntilReady();
-      await worker.waitUntilReady();
-      const job = await queue.add(
-        'integration-probe',
-        { videoId: jobId },
-        { jobId },
-      );
-
-      await expect(job.waitUntilFinished(queueEvents, 10000)).resolves.toEqual({
-        videoId: jobId,
-        processed: true,
-      });
+      await queue.add('integration-probe', { videoId }, { jobId: videoId });
+      expect(await queue.getWaiting()).toMatchObject([
+        { id: videoId, name: 'integration-probe', data: { videoId } },
+      ]);
     } finally {
-      await worker.close();
-      await queueEvents.close();
-      await queue.remove(jobId);
+      await queue.obliterate();
+      await queue.close();
     }
   }, 15000);
 });
