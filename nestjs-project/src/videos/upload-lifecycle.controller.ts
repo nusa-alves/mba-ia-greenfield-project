@@ -24,6 +24,7 @@ const schema = { $ref: getSchemaPath(ApiErrorEnvelope) };
 
 @ApiTags('videos')
 @ApiBearerAuth('access-token')
+@ApiResponse({ status: 400, description: 'Invalid video UUID', schema })
 @ApiResponse({ status: 401, description: 'Missing or invalid token', schema })
 @ApiResponse({ status: 403, description: 'VIDEO_NOT_OWNED', schema })
 @ApiResponse({ status: 404, description: 'VIDEO_NOT_FOUND', schema })
