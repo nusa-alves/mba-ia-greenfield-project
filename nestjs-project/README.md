@@ -46,15 +46,39 @@ $ npm run start:prod
 
 ## Run tests
 
-```bash
-# unit tests
-$ npm run test
+Run these commands in `nestjs-project/` with Docker Compose. On first setup,
+copy `.env.example` to `.env` if missing and quote the entire `MAIL_FROM`
+value (for example `MAIL_FROM="StreamTube <noreply@streamtube.com>"`).
+Keep `DB_NAME=streamtube` for normal application and CLI commands.
 
-# e2e tests
-$ npm run test:e2e
+```powershell
+docker compose up -d --wait db mailpit redis minio nestjs-api
+docker compose exec nestjs-api npm ci
+Get-Content -Raw test/provision.sql | docker compose exec -T db psql -X -v ON_ERROR_STOP=1 -U streamtube -d postgres
+```
 
-# test coverage
-$ npm run test:cov
+Install dependencies on first setup. Repeat the provisioning command whenever
+needed, including with an existing PostgreSQL volume. On POSIX shells use
+`docker compose exec -T db psql -X -v ON_ERROR_STOP=1 -U streamtube -d postgres < test/provision.sql`.
+It only creates `streamtube_test` when missing.
+
+Jest reserves `db:5432/streamtube_test` before loading other defaults from
+`.env`. Leave `DB_NAME`, `DB_DATABASE`, `DB_HOST` and `DB_PORT` unset in the
+test process or supply exactly those values. Conflicts abort startup.
+The normal migration CLI still targets the application database.
+
+**Run one test command at a time**, including watch mode. Jest uses one
+worker per invocation. Separate invocations have no shared lock.
+Each E2E run checks the connected database, replaces its disposable public
+schema and applies all three migrations before running tests. This works
+on an empty database and after integration tests. Register future migrations
+in `test/prepare-e2e.ts`.
+
+```sh
+docker compose exec nestjs-api npm test                 # unit and integration
+docker compose exec nestjs-api npm run test:integration
+docker compose exec nestjs-api npm run test:e2e        # includes schema setup
+docker compose exec nestjs-api npx tsc --noEmit
 ```
 
 ## Deployment

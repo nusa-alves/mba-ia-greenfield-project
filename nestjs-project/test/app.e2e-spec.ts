@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
+import { DataSource } from 'typeorm';
 import { AppModule } from './../src/app.module';
 
 describe('AppController (e2e)', () => {
@@ -18,6 +19,13 @@ describe('AppController (e2e)', () => {
 
   afterAll(async () => {
     await app.close();
+  });
+
+  it('uses the exclusive test database', async () => {
+    const rows = await app
+      .get(DataSource)
+      .query<{ name: string }[]>('SELECT current_database() AS name');
+    expect(rows).toEqual([{ name: 'streamtube_test' }]);
   });
 
   it('/ (GET)', () => {

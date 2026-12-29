@@ -23,8 +23,70 @@ See `docs/diagrams/software-arch.mermaid` for the full diagram. Key containers:
 - **Video Worker** (FFmpeg) → consumes jobs from queue, processes videos, updates DB and storage
 - **Database** (PostgreSQL) → users, channels, videos, comments, likes
 - **Object Storage** (S3/MinIO) → video files and thumbnails
-- **Message Queue** (TBD) → video processing job queue
+- **Message Queue** (BullMQ on Redis) → `video-processing`
 - **Email Service** (SMTP) → account confirmation and password recovery
+
+## Videos (Phase 03)
+
+**NestJS is the control plane.** It checks ownership, creates the draft and multipart upload, signs part URLs, lists uploaded parts, and completes or cancels the upload. The client sends video bytes directly to MinIO and keeps each part number and ETag for completion. Streaming and download also use signed MinIO URLs.
+
+### Routes and authorization
+
+The phase has eight NestJS routes and one direct MinIO operation. Owner routes require a bearer JWT (`401 UNAUTHORIZED` without a valid token). The video owner is the owner of its channel.
+
+- Invalid API inputs → `400 VALIDATION_ERROR`.
+- Missing video → `404 VIDEO_NOT_FOUND`. Access to another owner's video on a protected route → `403 VIDEO_NOT_OWNED`.
+- Storage failures during upload, signing, or delivery → `503 STORAGE_UNAVAILABLE`.
+
+| Method and path | Access | Result | Other main errors |
+|---|---|---|---|
+| `POST /channels/:channelId/videos/uploads` | Channel owner | 201 — start multipart upload | 403 `CHANNEL_NOT_OWNED`, 404 `CHANNEL_NOT_FOUND`, 413 `VIDEO_TOO_LARGE` |
+| `POST /videos/:videoId/uploads/parts` | Video owner | 200 — sign part URLs | 409 `INVALID_UPLOAD_STATE` |
+| `PUT <signed part URL>` (MinIO) | Signed URL | 200 — upload one part and read its ETag | MinIO returns S3 errors directly |
+| `GET /videos/:videoId/uploads/parts` | Video owner | 200 — list uploaded parts | 409 `INVALID_UPLOAD_STATE`, `UPLOAD_CANCELED`, or `UPLOAD_EXPIRED` |
+| `DELETE /videos/:videoId/uploads` | Video owner | 204 — cancel draft | 409 `INVALID_UPLOAD_STATE` |
+| `POST /videos/:videoId/uploads/complete` | Video owner | 202 — complete upload and enqueue processing | 409 `INVALID_UPLOAD_STATE`, 422 `INVALID_MULTIPART_PARTS`, 503 `QUEUE_UNAVAILABLE` |
+| `GET /videos/:videoId` | Video owner | 200 — read metadata and processing status | Common API errors above |
+| `GET /videos/:videoId/stream` | Public | 200 — signed streaming URL | 409 `VIDEO_NOT_READY` |
+| `GET /videos/:videoId/download` | Public | 200 — signed download URL | 409 `VIDEO_NOT_READY` |
+
+### Processing and reconciliation
+
+- **`draft` → `processing`** — the API verifies the completed object and commits the state before adding `video.process` to the BullMQ queue `video-processing`. Use the video UUID as the job ID to prevent duplicates.
+- **`processing` → `ready` or `error`** — the dedicated `video-worker` runs `ffprobe` for metadata and `ffmpeg` for the thumbnail. Invalid media sets `failure_category` to `INVALID_VIDEO`. Transient failures leave the video in `processing` during retries. Exhausting three attempts with exponential backoff sets `PROCESSING_FAILED`.
+- **`draft` → `error`** — cancellation sets `UPLOAD_CANCELED`. Expiration sets `UPLOAD_EXPIRED`. These are failure categories, not additional statuses.
+- **BullMQ Job Scheduler** — the worker calls `upsertJobScheduler` with the fixed ID `video.reconcile`. Each run requeues completed uploads in `processing` with no job. After 24 hours it aborts incomplete multipart uploads and clears `multipart_upload_id`. The video stays in `draft` and resume requests return `INVALID_UPLOAD_STATE`. After 7 days from draft creation it aborts any remaining upload, deletes the source object and expires the draft. Use explicit MinIO calls for cleanup. Canceled videos stay canceled.
+
+### Docker Compose and configuration
+
+Run from `nestjs-project/`. Compose starts PostgreSQL (`db`) and Mailpit (`mailpit`) as dependencies alongside the API, object storage, queue and worker.
+
+```bash
+docker compose up -d --build nestjs-api minio redis video-worker
+```
+
+| Service | Environment variables |
+|---|---|
+| API and worker — storage | `MINIO_ENDPOINT_INTERNAL` for service calls, `MINIO_ENDPOINT_PUBLIC` for client-facing signatures, `MINIO_BUCKET`, `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD` |
+| `minio` | `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD`, `MINIO_API_CORS_ALLOW_ORIGIN` |
+| API and worker — queue | `REDIS_HOST` (`redis`), `REDIS_PORT` (6379) |
+| `nestjs-api` | `VIDEO_MAX_SIZE_BYTES` (10,000,000,000 bytes) |
+| `video-worker` | `VIDEO_RECONCILE_INTERVAL_MS` (900000), `VIDEO_MULTIPART_TTL_MS` (86400000), `VIDEO_DRAFT_TTL_MS` (604800000) |
+
+### Testing and validation
+
+- Run the worker integration tests against the real Compose worker. The suite uses `video-processing` and the worker's `streamtube` database, which must have the videos migration applied. Clean up only the records, objects and jobs created by the test. Never clear shared tables or queues.
+- Isolate queue probes with unique queue names and reconciliation tests with unique Redis prefixes. The reconciliation suite checks the queued job without starting a media processor.
+- Read `test/fixtures/sample.mp4` with `fs.readFileSync`. Keep `ffmpeg` and `ffprobe` in `video-worker`. The API container runs Jest.
+
+```bash
+# From nestjs-project/
+docker compose exec nestjs-api npm test -- --runInBand  # unit + integration
+docker compose exec nestjs-api npm run test:e2e -- --runInBand
+docker compose exec nestjs-api npx tsc --noEmit
+docker compose exec nestjs-api npm run build
+docker compose exec nestjs-api npm run lint  # applies ESLint fixes
+```
 
 ## Docker Networking
 
