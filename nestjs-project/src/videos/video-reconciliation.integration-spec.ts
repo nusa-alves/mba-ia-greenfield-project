@@ -6,7 +6,11 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { VideoProcessorService } from './video-processor.service';
 import { randomUUID } from 'node:crypto';
-import { DataSource } from 'typeorm';
+import { QueueEvents } from 'bullmq';
+import { DataSource, type FindManyOptions } from 'typeorm';
+import { Channel } from '../channels/entities/channel.entity';
+import databaseConfig from '../config/database.config';
+import { User } from '../users/entities/user.entity';
 import videoQueueConfig from '../config/video-queue.config';
 import { createUploadFixture } from '../test/upload-lifecycle.fixture';
 import { VIDEO_PROCESSING_QUEUE } from './storage.constants';
@@ -116,6 +120,103 @@ describe('video.reconcile', () => {
       await storage.deleteObject(draft.object_key);
     }
   });
+
+  it('SI-03.11 recovers a missing job through the Compose worker', async () => {
+    const body = readFileSync(
+      join(__dirname, '../../test/fixtures/sample.mp4'),
+    );
+    const storage = app.get(StorageService);
+    const id = randomUUID();
+    const userId = randomUUID();
+    const channelId = randomUUID();
+    const key = `videos/${id}/source`;
+    const { host, port, username, password } = databaseConfig();
+    const db = await new DataSource({
+      type: 'postgres',
+      host,
+      port,
+      username,
+      password,
+      database: 'streamtube',
+      entities: [User, Channel, Video],
+      synchronize: false,
+    }).initialize();
+    const options = {
+      connection: { ...videoQueueConfig(), maxRetriesPerRequest: null },
+    };
+    const realQueue = new Queue(VIDEO_PROCESSING_QUEUE, options);
+    const events = new QueueEvents(VIDEO_PROCESSING_QUEUE, options);
+    const videos = db.getRepository(Video);
+    // Keep run()'s filters and pagination, scoped to our row in the shared DB.
+    const scopedVideos = videos.extend({
+      find(criteria: FindManyOptions<Video> = {}) {
+        return videos
+          .createQueryBuilder('video')
+          .setFindOptions(criteria)
+          .andWhere('video.id = :fixtureId', { fixtureId: id })
+          .getMany();
+      },
+    });
+    let inserted = false;
+    try {
+      await events.waitUntilReady();
+      await storage.putObject(key, body, 'video/mp4');
+      await db.transaction(async (manager) => {
+        await manager.insert(User, {
+          id: userId,
+          email: `${userId}@example.com`,
+          password: 'hashed',
+        });
+        await manager.insert(Channel, {
+          id: channelId,
+          user_id: userId,
+          name: 'Reconciliation test',
+          nickname: channelId,
+        });
+        await manager.insert(Video, {
+          id,
+          channel_id: channelId,
+          title: 'Reconciliation test',
+          original_filename: 'sample.mp4',
+          content_type: 'video/mp4',
+          size_bytes: String(body.length),
+          object_key: key,
+          status: VideoStatus.PROCESSING,
+          upload_completed_at: new Date(),
+        });
+      });
+      inserted = true;
+      const read = () => videos.findOneByOrFail({ id });
+      expect((await read()).status).toBe(VideoStatus.PROCESSING);
+      expect(await realQueue.getJob(id)).toBeUndefined();
+      await new VideoReconciliationService(
+        realQueue,
+        scopedVideos,
+        storage,
+        app.get(ConfigService),
+      ).run();
+      const job = await realQueue.getJob(id);
+      if (!job) throw new Error('Missing recovery job');
+      expect(job.name).toBe('video.process');
+      await job.waitUntilFinished(events, 30000);
+      expect((await read()).status).toBe(VideoStatus.READY);
+    } finally {
+      try {
+        if (inserted) {
+          await realQueue.remove(id);
+          await db.transaction(async (manager) => {
+            await manager.delete(Video, { id, channel_id: channelId });
+            await manager.delete(Channel, { id: channelId, user_id: userId });
+            await manager.delete(User, { id: userId });
+          });
+        }
+        await storage.deleteObject(key);
+        await storage.deleteObject(`videos/${id}/thumbnails/0.jpg`);
+      } finally {
+        await Promise.all([events.close(), realQueue.close(), db.destroy()]);
+      }
+    }
+  }, 60000);
 
   it('preserves canceled uploads', async () => {
     const { draft, owner, cleanup } = await createUploadFixture(app);
