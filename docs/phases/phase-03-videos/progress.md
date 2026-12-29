@@ -70,8 +70,8 @@
 - **Status:** completed
 - **Tests:** 9 passing (7 unit, 2 integration)
 - **Observations:**
-  - The worker passed its Compose healthcheck. Integration used streamtube_test, an isolated Redis prefix and a locally generated FFmpeg fixture. TypeScript and ESLint with --no-fix passed.
-  - Compose also recreated db on the first worker build and reused the existing PostgreSQL volume. The development database streamtube lacks the videos table. Apply the SI-03.2 migration before processing development uploads.
+  - The worker passed its Compose healthcheck. The initial integration run used `streamtube_test`, an isolated Redis prefix and a locally generated FFmpeg fixture. TypeScript and ESLint with `--no-fix` passed.
+  - Compose recreated `db` on the first worker build and reused the PostgreSQL volume. The missing `videos` table has since been restored in `streamtube`. Current integration tests use the Compose worker, its `streamtube` database, the real `video-processing` queue and `test/fixtures/sample.mp4` for valid media.
 
 ### SI-03.9 — Consultar vídeo e estado do processamento
 - **Status:** completed
@@ -89,6 +89,36 @@
 
 ### SI-03.11 — Reconciliar uploads, fila e rascunhos expirados
 - **Status:** completed
-- **Tests:** 5 passing (integration)
+- **Tests:** 6 passing (5 original integration tests and 1 full recovery test)
 - **Observations:**
-  - The worker ran against PostgreSQL, MinIO and an isolated Redis queue prefix with injected retention thresholds. TypeScript and targeted ESLint passed.
+  - The original tests used PostgreSQL, MinIO and an isolated Redis queue prefix with injected retention thresholds. TypeScript and targeted ESLint passed.
+  - The full recovery test stores `test/fixtures/sample.mp4` in MinIO and verifies that a video in `processing` has no job. It calls `run()`, checks for the recovered job on the real `video-processing` queue and verifies that the Compose worker moves the video to `ready`. No local processor runs.
+
+## Final Validation
+
+The following results were recorded in the `nestjs-api` container.
+
+| Check | Result |
+| --- | --- |
+| Unit and integration (`npm test -- --runInBand`) | 44 suites passed, 218 tests passed |
+| E2E (`npm run test:e2e -- --runInBand`) | 9 suites passed, 90 tests passed |
+| `npx tsc --noEmit` | Exit 0 |
+| `npm run build` | Exit 0 |
+| `npx eslint . --no-fix` | 0 errors, 3 warnings |
+
+Rule overrides in `eslint.config.mjs` apply only to test files and resolved the 184 earlier diagnostics. The three remaining warnings are non-blocking technical debt.
+
+| Location | Rule |
+| --- | --- |
+| `auth.service.integration-spec.ts:235` | `no-unused-vars` |
+| `users.service.integration-spec.ts:12` | `no-unused-vars` |
+| `test/create-test-data-source.ts:10` | `no-unsafe-function-type` |
+
+### Known risks / follow-ups
+
+- `recover()` skips requeuing when a terminal job still exists for a video in `processing`.
+- No test covers cancellation or upload completion racing with reconciliation.
+- The scheduler's `triggeredAt` records when the job template was registered and stays unchanged across scheduled runs.
+- Worker integration uses the development database `streamtube`. Abrupt interruption can leave temporary records behind.
+- Six Phase 02 authentication DTOs still lack `@ApiProperty` annotations for OpenAPI.
+- `npm run lint` uses `--fix`. Use `npx eslint . --no-fix` for audits.

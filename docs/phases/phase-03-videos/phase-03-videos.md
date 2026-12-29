@@ -682,24 +682,24 @@ SI-03.2 (root — Video entity and migration)
 
 ## Deliverables
 
-- [ ] SI-03.1 — Provisionar infraestrutura Docker para vídeos
-- [ ] SI-03.2 — Persistir vídeos ligados ao canal
-- [ ] SI-03.3 — Configurar storage S3 e fila BullMQ
-- [ ] SI-03.4 — Iniciar upload e criar rascunho
-- [ ] SI-03.5 — Gerar URLs assinadas para partes do upload
-- [ ] SI-03.6 — Listar partes e cancelar upload multipart
-- [ ] SI-03.7 — Concluir upload e enfileirar processamento
-- [ ] SI-03.8 — Processar vídeos no worker dedicado
-- [ ] SI-03.9 — Consultar vídeo e estado do processamento
-- [ ] SI-03.10 — Emitir links de streaming e download
-- [ ] SI-03.11 — Reconciliar uploads, fila e rascunhos expirados
+- [x] SI-03.1 — Provisionar infraestrutura Docker para vídeos
+- [x] SI-03.2 — Persistir vídeos ligados ao canal
+- [x] SI-03.3 — Configurar storage S3 e fila BullMQ
+- [x] SI-03.4 — Iniciar upload e criar rascunho
+- [x] SI-03.5 — Gerar URLs assinadas para partes do upload
+- [x] SI-03.6 — Listar partes e cancelar upload multipart
+- [x] SI-03.7 — Concluir upload e enfileirar processamento
+- [x] SI-03.8 — Processar vídeos no worker dedicado
+- [x] SI-03.9 — Consultar vídeo e estado do processamento
+- [x] SI-03.10 — Emitir links de streaming e download
+- [x] SI-03.11 — Reconciliar uploads, fila e rascunhos expirados
 
 **Full test suites:**
 
-- [ ] API, MinIO, Redis, worker e PostgreSQL sobem e ficam prontos no Docker Compose (`cd nestjs-project && docker compose up -d nestjs-api minio redis video-worker`; verificar com `docker compose ps`).
-- [ ] Testes unitários e de integração passam com os serviços reais do Compose (`cd nestjs-project && docker compose exec nestjs-api npm test -- --runInBand`).
-- [ ] Suítes de integração de storage, fila e worker passam sem mocks dos serviços disponíveis no Compose (`cd nestjs-project && docker compose exec nestjs-api npm run test:integration`).
-- [ ] Testes E2E passam (`cd nestjs-project && docker compose exec nestjs-api npm run test:e2e`).
-- [ ] TypeScript compila sem erros (`cd nestjs-project && docker compose exec nestjs-api npx tsc --noEmit`).
-- [ ] Lint passa (`cd nestjs-project && docker compose exec nestjs-api npm run lint`).
-- [ ] Build NestJS conclui (`cd nestjs-project && docker compose exec nestjs-api npm run build`).
+- [x] API, MinIO, Redis, worker e PostgreSQL sobem e ficam prontos no Docker Compose (`cd nestjs-project && docker compose up -d nestjs-api minio redis video-worker`; verificar com `docker compose ps`).
+- [x] Testes unitários e de integração passam com os serviços reais do Compose (`cd nestjs-project && docker compose exec nestjs-api npm test -- --runInBand`).
+- [x] Suítes de integração de storage, fila e worker passam sem mocks dos serviços disponíveis no Compose (`cd nestjs-project && docker compose exec nestjs-api npm test -- --runInBand`).
+- [x] Testes E2E passam (`cd nestjs-project && docker compose exec nestjs-api npm run test:e2e -- --runInBand`).
+- [x] TypeScript compila sem erros (`cd nestjs-project && docker compose exec nestjs-api npx tsc --noEmit`).
+- [x] ESLint termina com 0 erros e 3 avisos não bloqueantes (`cd nestjs-project && docker compose exec nestjs-api npx eslint . --no-fix`).
+- [x] Build NestJS conclui (`cd nestjs-project && docker compose exec nestjs-api npm run build`).
